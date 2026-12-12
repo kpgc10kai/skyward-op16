@@ -16,6 +16,28 @@ image was the same stock build.
 
 This verifies the individual-image write path, not a full OTA.
 
+## init_boot test
+
+`/sdcard/init_boot_a_kSU.img` was read from slot A and installed to slot B:
+
+```text
+Boot image
+8.4MB · Holds a generic ramdisk alone
+Partition: init_boot
+Slot: Current slot B
+Flashed to init_boot in slot B.
+```
+
+Both slots then hashed to the KSU image:
+
+```text
+init_boot_a  638c3324...
+init_boot_b  638c3324...
+```
+
+The target was auto-detected as `init_boot`; it was not chosen from a list.
+
+
 ## Guarded targets
 
 ```text
