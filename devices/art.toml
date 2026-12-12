@@ -5,6 +5,8 @@
 # is tracked separately. Do not treat this file as a buildable configuration
 # until that support lands.
 
+carrier = "vendor_boot"
+
 [device]
 codename = "art"
 brand = "OnePlus"

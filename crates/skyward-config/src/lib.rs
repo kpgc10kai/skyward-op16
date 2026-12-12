@@ -41,9 +41,25 @@ pub mod ramdisk {
     }
 }
 
+/// Where a phone keeps the recovery that starts when the bootloader asks
+/// for recovery.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Carrier {
+    /// A recovery partition of its own.
+    #[default]
+    Recovery,
+    /// The recovery fragment inside vendor_boot.
+    VendorBoot,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct DeviceConfig {
     pub device: Device,
+    /// Where this phone keeps its recovery: its own partition, as most
+    /// phones do, or the recovery fragment of vendor_boot.
+    #[serde(default)]
+    pub carrier: Carrier,
     #[serde(default)]
     pub display: Display,
     #[serde(default)]

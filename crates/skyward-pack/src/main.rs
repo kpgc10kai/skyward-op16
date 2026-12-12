@@ -203,6 +203,8 @@ fn main() -> Result<()> {
             }
             let read = |p: &PathBuf| std::fs::read(p).with_context(|| format!("read {}", p.display()));
             skyward_config::DeviceConfig::load(&config)?;
+            let cfg = skyward_config::DeviceConfig::load(&config)?;
+            ensure!(cfg.carrier == skyward_config::Carrier::VendorBoot, "{} is not configured for vendor_boot", config.display());
             rd.replace(paths::RECOVERY, read(&binary)?)?;
             let (_, recovery) = paths::RECOVERY.rsplit_once('/').expect("the recovery binary is in a folder");
             for command in paths::COMMANDS {
@@ -239,6 +241,8 @@ fn main() -> Result<()> {
             }
             let read = |p: &PathBuf| std::fs::read(p).with_context(|| format!("read {}", p.display()));
             skyward_config::DeviceConfig::load(&config)?;
+            let cfg = skyward_config::DeviceConfig::load(&config)?;
+            ensure!(cfg.carrier == skyward_config::Carrier::Recovery, "{} is configured for vendor_boot; use vendor-recovery", config.display());
             rd.replace(paths::RECOVERY, read(&binary)?)?;
             // Install scripts look for the commands a stock recovery lacks
             // among its programs, and its unzip there too, a link to ziptool
