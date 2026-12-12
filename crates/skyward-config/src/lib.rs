@@ -666,6 +666,9 @@ mod tests {
     #[test]
     fn parses_minimal() {
         let cfg = DeviceConfig::parse("[device]\ncodename = \"nezha\"\n").unwrap();
+        assert_eq!(cfg.carrier, Carrier::Recovery);
+        let art = DeviceConfig::parse("carrier = \"vendor_boot\"\n[device]\ncodename = \"art\"\n").unwrap();
+        assert_eq!(art.carrier, Carrier::VendorBoot);
         assert_eq!(cfg.device.codename, "nezha");
         assert!(cfg.device.ab);
         assert_eq!(cfg.device.os_version_prop, "ro.build.display.id");
