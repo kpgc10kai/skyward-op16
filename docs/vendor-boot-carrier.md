@@ -250,6 +250,24 @@ The HBP5 service needs the installed system's `libapexsupport.so` from
 `/mnt/system/system/lib64`, and that folder must come after the vendor and
 odm folders so the vendor `libbinder.so` is not mixed with the system one.
 
+## Key services
+
+The OnePlus `/odm/etc/init` files comment disabled lines with `//`, and its
+NXP weaver is named `.nxp` without the `-qti` suffix. With those handled,
+Skyward starts:
+
+```text
+android.hardware.security.onekeymint-service-qti
+android.hardware.gatekeeper-rust-service-qti
+android.hardware.secure_element-service.qti
+android.hardware.weaver-service.nxp
+```
+
+Recovery's `fsck.f2fs` names `/system/bin/bootstrap/linker64` as its ELF
+interpreter, but the recovery ramdisk has no bootstrap folder. Skyward links
+`/system/bin/bootstrap` to the installed system's folder before using it.
+
+
 
 
 

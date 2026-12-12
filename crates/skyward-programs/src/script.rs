@@ -156,6 +156,11 @@ fn lines(text: &str) -> Result<Vec<(usize, Vec<String>)>> {
             '#' if word.is_none() => {
                 while chars.next_if(|&c| c != '\n').is_some() {}
             }
+            '/' if word.is_none() && chars.peek() == Some(&'/') => {
+                // Some OPPO init files comment a disabled line with //.
+                chars.next();
+                while chars.next_if(|&c| c != '\n').is_some() {}
+            }
             '"' => {
                 let quoted = word.get_or_insert_with(String::new);
                 loop {
@@ -392,6 +397,20 @@ mod tests {
         assert_eq!((program.path.as_str(), program.args.len()), ("/a#b", 0), "inside a word it is a character like any other");
         assert_eq!(program.user.as_deref(), Some("system"), "a comment does not carry on in the next line");
         assert_eq!(program.environment, [("FLAG".to_string(), "true".to_string()), ("TEXT".to_string(), "a # b \\n".to_string())], "between quotes nothing is read but the quote that ends them");
+    }
+
+    #[test]
+    fn a_double_slash_where_a_word_would_begin_is_a_comment() {
+        let script = read(
+            "//service disabled /odm/bin/disabled\n\
+             service enabled /odm/bin/enabled\n\
+             \x20   //class early_hal\n\
+             \x20   class hal\n",
+        )
+        .unwrap();
+        assert_eq!(script.programs.len(), 1);
+        assert_eq!(script.programs[0].name, "enabled");
+        assert_eq!(script.programs[0].classes, ["hal"]);
     }
 
     #[test]

@@ -758,6 +758,18 @@ fn recovery() -> Result<()> {
         std::fs::set_permissions(skyward_sys::RUN, std::fs::Permissions::from_mode(0o755))
             .with_context(|| format!("open {} to the recovery's other users", skyward_sys::RUN))?;
         skyward_sys::keep_log(Path::new(skyward_sys::LOG))?;
+        // Some recovery binaries, such as fsck.f2fs, name the bootstrap
+        // linker in their ELF interpreter. The recovery ramdisk has no
+        // bootstrap folder; use the installed system's.
+        let bootstrap = Path::new("/system/bin/bootstrap");
+        let installed_bootstrap = Path::new("/mnt/system/system/bin/bootstrap");
+        if !bootstrap.exists() {
+            // The target is mounted later, so the link is made while it may
+            // still be dangling; it resolves once the installed system is up.
+            std::os::unix::fs::symlink(installed_bootstrap, bootstrap)
+                .with_context(|| format!("link {} to {}", bootstrap.display(), installed_bootstrap.display()))?;
+            skyward_sys::kmsg("linked the installed system's bootstrap linker")?;
+        }
         // Some recovery boot paths do not export ro.boot.usbcontroller. Without
         // a UDC name the init scripts write an empty UDC and adb never binds.
         // Fall back to the first controller the kernel has.
