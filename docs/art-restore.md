@@ -61,3 +61,29 @@ Use `_b` only while the active slot is `_b`.
 
 The restore path itself has not been run on the device. The backup contents
 and hashes are verified; restore remains a test.
+
+## Verified restore
+
+A fresh backup of actual11 was made at `20261212-224228`, containing the
+Phoenix-fixed vendor_boot `65f1d354...`. Skyward restored all Boot partitions
+from it and showed `Restore complete`:
+
+```text
+boot          Restored
+init_boot     Restored
+vendor_boot   Restored
+dtbo          Restored
+vbmeta        Restored
+vbmeta_system Restored
+vbmeta_vendor Restored
+```
+
+The restored partitions still hash to:
+
+```text
+boot_b          ef143c10...
+vendor_boot_b   65f1d354...
+```
+
+No reboot occurred during the restore.
+
