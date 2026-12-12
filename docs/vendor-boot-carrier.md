@@ -267,6 +267,20 @@ before the attempt.
 Three recovery reboots were each followed by a successful empty-credential
 Decrypt, with `/data` and `/sdcard` mounted from `dm-17` every time.
 
+## Phoenix reboot timer
+
+OPPO's `/system/bin/phoenix_recovery` starts a 300-second reboot timer from
+`vendor.oplus.phoenix.recovery.cmd=reboot_300_0`. A recovery that leaves it
+running is restarted roughly every five minutes. Skyward stops the service
+at startup:
+
+```text
+init.svc.phoenix_recovery = stopped
+```
+
+The fix is in the same commit as the MTP startup logging.
+
+
 
 ## Key services
 
