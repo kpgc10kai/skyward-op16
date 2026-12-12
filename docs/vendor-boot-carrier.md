@@ -169,3 +169,34 @@ and the update/backup paths must select the correct partition names.
 ```
 
 No device write is part of this design step.
+
+## Host test results
+
+Stock image:
+
+```text
+op16-ota-301/extracted/vendor_boot.img
+SHA-256 AB2537CB2F97F2E6D33713DF472CE152156AECBD776930D2817423AEC81044FB
+```
+
+Unchanged repack:
+
+```text
+input  100,663,296 bytes
+output 100,663,296 bytes
+prefix through the logical image end: byte-for-byte equal
+first difference: 78,770,176 = start of the stock AVB footer
+```
+
+Modified recovery fragment (same size, first and last byte changed):
+
+```text
+first difference: 17,156,615 = 4096 + fragment 0 size
+fragment 0 and everything before it: unchanged
+diff cluster is inside the recovery fragment
+trailing AVB footer is zeroed, not copied
+```
+
+This verifies the fragment splice and table rebuild. It does not yet verify
+a booted recovery or a Skyward-built ramdisk.
+

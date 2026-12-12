@@ -8,8 +8,10 @@ use std::path::{Path, PathBuf};
 
 mod avb;
 mod described;
+mod vendor_boot;
 
 use skyward_bootimg::{BootImage, Ramdisk};
+use vendor_boot::VendorBoot;
 
 /// Builds Skyward recovery images from a device's own stock images.
 #[derive(Parser)]
@@ -34,6 +36,22 @@ enum Cmd {
         #[arg(long)]
         kernel: PathBuf,
         /// Image holding the ramdisk.
+        #[arg(long)]
+        ramdisk: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Print a vendor_boot v4 image's header and vendor ramdisk fragments.
+    VendorList { image: PathBuf },
+    /// Parse and rebuild a vendor_boot v4 image without changing any fragment.
+    VendorRepack { image: PathBuf, out: PathBuf },
+    /// Replace one vendor_boot fragment with a raw ramdisk file.
+    VendorReplace {
+        image: PathBuf,
+        /// Fragment name, such as recovery.
+        #[arg(long)]
+        fragment: String,
+        /// Raw replacement ramdisk.
         #[arg(long)]
         ramdisk: PathBuf,
         #[arg(long)]
@@ -124,6 +142,33 @@ fn main() -> Result<()> {
             let mut img = BootImage::read(&ramdisk)?;
             img.kernel = BootImage::read(&kernel)?.kernel;
             write(&out, &img, &img.to_bytes()?)
+        }
+        Cmd::VendorList { image } => {
+            let bytes = std::fs::read(&image)?;
+            let vendor = VendorBoot::parse(&bytes)?;
+            println!("vendor_boot fragments={} dtb={} bootconfig={}", vendor.fragments.len(), vendor.dtb.len(), vendor.bootconfig.len());
+            for (index, fragment) in vendor.fragments.iter().enumerate() {
+                println!("{} type={} name={} bytes={}", index, fragment.ramdisk_type, fragment.name_str(), fragment.data.len());
+            }
+            Ok(())
+        }
+        Cmd::VendorRepack { image, out } => {
+            let bytes = std::fs::read(&image)?;
+            let vendor = VendorBoot::parse(&bytes)?;
+            write_vendor(&out, &vendor, bytes.len())?;
+            Ok(())
+        }
+        Cmd::VendorReplace { image, fragment, ramdisk, out } => {
+            let bytes = std::fs::read(&image)?;
+            let mut vendor = VendorBoot::parse(&bytes)?;
+            let index = vendor
+                .fragments
+                .iter()
+                .position(|entry| entry.name_str() == fragment)
+                .with_context(|| format!("fragment {fragment} is not in {}", image.display()))?;
+            vendor.replace_fragment(index, std::fs::read(&ramdisk)?)?;
+            write_vendor(&out, &vendor, bytes.len())?;
+            Ok(())
         }
         Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, out } => {
             let size = partition_size(&stock)?;
@@ -265,6 +310,18 @@ fn without(props: &[u8], names: &[&str]) -> Vec<u8> {
         }
     }
     out
+}
+
+/// Write a vendor_boot image padded to the stock partition size. The stock
+/// trailing AVB data is deliberately not copied; an unsigned test image ends
+/// in zero padding.
+fn write_vendor(out: &Path, vendor: &VendorBoot, size: usize) -> Result<()> {
+    let mut bytes = vendor.to_bytes()?;
+    ensure!(bytes.len() <= size, "rebuilt vendor_boot ({}) exceeds the stock image ({size})", bytes.len());
+    bytes.resize(size, 0);
+    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    println!("wrote {} ({} bytes)", out.display(), bytes.len());
+    Ok(())
 }
 
 /// Write `bytes`, the image `img` makes, to `out`.
