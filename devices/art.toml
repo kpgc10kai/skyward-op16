@@ -38,6 +38,13 @@ load = [
 [touch]
 writes = []
 
+# OnePlus's HBP5 touch HAL turns /dev/hbp0 frames into an evdev device.
+# Recovery's init does not start it, so Skyward starts the stock binary.
+[[service]]
+path = "/odm/bin/hw/vendor-oplus-hardware-touch-V2-hbp5-service"
+libraries = ["/odm/lib64", "/vendor/lib64", "/system/lib64", "/system_ext/lib64", "/mnt/system/system/lib64"]
+groups = ["root", "system"]
+
 [firmware]
 partition = "modem"
 

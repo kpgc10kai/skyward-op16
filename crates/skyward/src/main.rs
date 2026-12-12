@@ -758,6 +758,17 @@ fn recovery() -> Result<()> {
         std::fs::set_permissions(skyward_sys::RUN, std::fs::Permissions::from_mode(0o755))
             .with_context(|| format!("open {} to the recovery's other users", skyward_sys::RUN))?;
         skyward_sys::keep_log(Path::new(skyward_sys::LOG))?;
+        // Some recovery boot paths do not export ro.boot.usbcontroller. Without
+        // a UDC name the init scripts write an empty UDC and adb never binds.
+        // Fall back to the first controller the kernel has.
+        if skyward_sys::prop("sys.usb.controller").is_none_or(|name| name.is_empty())
+            && let Ok(entries) = std::fs::read_dir("/sys/class/udc")
+            && let Some(entry) = entries.flatten().next()
+            && let Some(name) = entry.file_name().to_str()
+        {
+            skyward_sys::set_prop("sys.usb.controller", name)?;
+            skyward_sys::kmsg(&format!("USB controller fallback: {name}"))?;
+        }
         // A recovery that ended with a function of its own in the port took
         // the port with it; going through "none" takes that function off.
         if skyward_sys::prop("sys.usb.state").is_some_and(|s| s != "adb") {

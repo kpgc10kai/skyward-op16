@@ -235,5 +235,21 @@ The image has not been booted. The runtime still assumes a recovery partition
 for backup, update and reinstall paths; the carrier abstraction is the next
 step.
 
+## On-device result
+
+The actual image booted on a OnePlus 16 (PYB110, slot B):
+
+```text
+Skyward UI       visible
+volume keys      working
+touch            working after the HBP5 touch HAL service was added
+ADB              working; file transfer must be off to expose ADB alone
+```
+
+The HBP5 service needs the installed system's `libapexsupport.so` from
+`/mnt/system/system/lib64`, and that folder must come after the vendor and
+odm folders so the vendor `libbinder.so` is not mixed with the system one.
+
+
 
 
