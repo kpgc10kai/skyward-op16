@@ -57,6 +57,15 @@ fn align(value: usize) -> Result<usize> {
 }
 
 impl VendorBoot {
+    /// Replace the one recovery fragment in `vendor` with `ramdisk`, keeping
+    /// the other fragments, the DTB and the bootconfig.
+    pub fn splice_recovery(vendor: &[u8], ramdisk: &[u8]) -> Result<Vec<u8>> {
+        let mut image = Self::parse(vendor)?;
+        let index = image.recovery_index()?;
+        image.replace_fragment(index, ramdisk.to_vec())?;
+        image.to_bytes()
+    }
+
     pub fn parse(bytes: &[u8]) -> Result<Self> {
         ensure!(bytes.len() >= HEADER_SIZE, "vendor_boot is shorter than its header");
         ensure!(&bytes[..8] == MAGIC, "not a VNDRBOOT image");
@@ -254,6 +263,18 @@ mod tests {
         assert_eq!(again.fragments[2].data, vec![0x22; 4]);
         assert_eq!(again.dtb, vec![0xDD; 5]);
         assert_eq!(again.bootconfig, vec![0xCC; 3]);
+    }
+
+    #[test]
+    fn splices_a_recovery_ramdisk_and_keeps_the_rest() {
+        let bytes = fixture();
+        let rebuilt = VendorBoot::splice_recovery(&bytes, &[0xEE; 13]).unwrap();
+        let image = VendorBoot::parse(&rebuilt).unwrap();
+        assert_eq!(image.fragments[0].data, vec![0x11; 9]);
+        assert_eq!(image.fragments[1].data, vec![0xEE; 13]);
+        assert_eq!(image.fragments[2].data, vec![0x22; 4]);
+        assert_eq!(image.dtb, vec![0xDD; 5]);
+        assert_eq!(image.bootconfig, vec![0xCC; 3]);
     }
 
     #[test]
