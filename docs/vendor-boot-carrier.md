@@ -1,0 +1,171 @@
+# vendor_boot v4 carrier for OnePlus 16 (art)
+
+Status: design draft. No packer code is enabled by this document.
+
+## Why
+
+Skyward's current packer builds a recovery image from a stock **recovery
+partition**. The OnePlus 16 has no recovery partition; its recovery lives in
+the **vendor_boot** image as a vendor ramdisk fragment.
+
+Stock art vendor_boot (ColorOS 17.0.2.301):
+
+```text
+magic                 VNDRBOOT
+header version        4
+page size             4096
+dtb                   4,244,962 bytes
+vendor ramdisk table  3 fragments, 108 bytes per entry
+  fragment 0          17,152,519 bytes, type 1
+  fragment 1          38,312,683 bytes, type 2, name "recovery"
+  fragment 2          19,040,138 bytes, type 0, name "16K"
+header                bootconfig 208 bytes
+```
+
+The recovery fragment is fragment 1. Fragments 0 and 2, the DTB, the command
+line, the bootconfig and every header field except the ramdisk sizes must be
+preserved.
+
+## Header v4 layout
+
+All fields little-endian.
+
+```text
+0x000  magic[8]                    "VNDRBOOT"
+0x008  header_version u32          4
+0x00c  page_size u32
+0x010  kernel_addr u32
+0x014  ramdisk_addr u32
+0x018  vendor_ramdisk_size u32
+0x01c  cmdline[2048]
+0x81c  tags_addr u32
+0x820  name[16]
+0x830  header_size u32            2128
+0x834  dtb_size u32
+0x838  dtb_addr u64
+0x840  vendor_ramdisk_table_size u32
+0x844  vendor_ramdisk_table_entry_num u32
+0x848  vendor_ramdisk_table_entry_size u32
+0x84c  bootconfig_size u32
+```
+
+Each vendor ramdisk table entry:
+
+```text
+0x00  ramdisk_size u32
+0x04  ramdisk_offset u32
+0x08  ramdisk_type u32            0 = none, 1 = platform, 2 = recovery
+0x0c  ramdisk_name[32]
+0x2c  board_id[16] u32
+```
+
+## Pack algorithm
+
+```text
+input
+  stock vendor_boot.img
+  Skyward recovery binary
+  skyward-system-init
+  devices/art.toml
+  font / mono font / license
+
+1. Read and validate the VNDRBOOT v4 header.
+2. Read the vendor ramdisk table and each fragment.
+3. Select exactly one fragment with type == 2 and name == "recovery".
+   Refuse if there is zero or more than one.
+4. Decode only that fragment as a newc/LZ4 ramdisk.
+5. Apply the same modifications Skyward's Recovery command applies:
+   - replace the recovery program
+   - link the stock command names to it
+   - add system-init, config, fonts, MTP rc, task profiles
+   - patch prop.default (ro.secure=0, ro.adb.secure=0, ro.debuggable=1,
+     ro.ota.allow_downgrade=true)
+6. Encode the modified recovery fragment.
+7. Rebuild the table:
+   - fragment 0 bytes unchanged
+   - recovery fragment replaced
+   - fragment 2 bytes unchanged
+   - offsets recomputed in order
+8. Rebuild the image:
+   - header fields copied
+   - vendor_ramdisk_size = sum of fragment sizes
+   - table size / entry count / entry size copied
+   - dtb and bootconfig copied unchanged
+   - page padding preserved
+9. Write the output at the stock vendor_boot partition size.
+```
+
+## Invariants
+
+```text
+- fragment 0 byte-for-byte unchanged
+- fragment 2 byte-for-byte unchanged
+- dtb byte-for-byte unchanged
+- bootconfig byte-for-byte unchanged
+- page size, kernel/ramdisk/tags addresses unchanged
+- cmdline and name unchanged
+- table entry board_id values unchanged
+- only fragment 1 and the table offsets/sizes change
+```
+
+These become packer tests, like the existing vendor boot preservation checks.
+
+## AVB
+
+Stock vendor_boot carries the vendor_boot AVB footer/hash. A repacked image
+cannot be re-signed with the OEM key.
+
+```text
+unlocked bootloader only
+do not append the recovery AVB footer
+do not reuse the stock footer after changing the fragments
+```
+
+The test image must be flashed to `vendor_boot_<slot>` on an unlocked test
+device. No locked-device or EDL assumption.
+
+## CLI
+
+Proposed command:
+
+```sh
+skyward-pack vendor-boot \
+  --stock vendor_boot.img \
+  --binary target/aarch64-linux-android/release/skyward \
+  --system-init target/system-init/aarch64-linux-android/release/skyward-system-init \
+  --config devices/art.toml \
+  --font resources/fonts/MiSansVF.ttf \
+  --mono resources/fonts/KirkMono-Regular.ttf \
+  --mono-license resources/fonts/KirkMono-OFL.txt \
+  --out skyward-art-vendor_boot.img
+```
+
+## Runtime follow-up
+
+The packer only produces the image. Skyward itself still assumes:
+
+```text
+- a recovery partition for backup / update / reinstall
+- a recovery ramdisk mounted as /
+```
+
+A carrier abstraction is needed before the image is usable:
+
+```text
+carrier = recovery_partition | vendor_boot
+```
+
+and the update/backup paths must select the correct partition names.
+
+## Test plan
+
+```text
+1. list stock header and table
+2. pack with unchanged recovery fragment, compare fragments 0/2/dtb/bootconfig
+3. pack with modified recovery fragment, verify only fragment 1 changes
+4. verify output size equals stock vendor_boot partition size
+5. unlock test device, flash vendor_boot, boot recovery
+6. verify ADB, display, touch
+```
+
+No device write is part of this design step.
