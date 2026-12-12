@@ -206,6 +206,7 @@ struct Transfer {
 impl Transfer {
     /// Serve file transfer; the port offers it from when it next rests.
     fn start(cfg: &DeviceConfig, info: &skyward_info::DeviceInfo, zone: &TimeZone) -> Result<Transfer> {
+        skyward_sys::kmsg("file transfer: starting the MTP service")?;
         let device = skyward_mtp::Device {
             manufacturer: cfg.device.brand.clone(),
             model: info.model.clone(),
@@ -216,6 +217,7 @@ impl Transfer {
         };
         let service = skyward_mtp::Service::start(device, zone.clone())?;
         skyward_sys::usb::set_mtp(true);
+        skyward_sys::kmsg("file transfer: the MTP service is running")?;
         Ok(Transfer { service, offered: false, zone: zone.clone() })
     }
 
@@ -3028,6 +3030,7 @@ impl Pages<'_> {
     /// Turn file transfer on or off. A port that something else has takes
     /// file transfer on, or leaves it, when it comes back to rest.
     fn file_transfer(&mut self, on: bool, now: u64) -> Result<()> {
+        skyward_sys::kmsg(&format!("file transfer: switch {on}, transfer present {}", self.transfer.is_some()))?;
         let rests = !self.fastboot && !self.sideloading;
         match (on, self.transfer.take()) {
             (true, None) => match Transfer::start(self.cfg, &self.info, self.app.state.zone()) {

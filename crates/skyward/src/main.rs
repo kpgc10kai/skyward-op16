@@ -758,12 +758,20 @@ fn recovery() -> Result<()> {
         std::fs::set_permissions(skyward_sys::RUN, std::fs::Permissions::from_mode(0o755))
             .with_context(|| format!("open {} to the recovery's other users", skyward_sys::RUN))?;
         skyward_sys::keep_log(Path::new(skyward_sys::LOG))?;
+        // OPPO's Phoenix recovery daemon starts a 300-second reboot timer and
+        // a recovery that does not dismiss it is restarted every five minutes.
+        if Path::new("/system/bin/phoenix_recovery").exists()
+            && skyward_sys::prop("init.svc.phoenix_recovery").as_deref() == Some("running")
+        {
+            skyward_sys::set_prop("ctl.stop", "phoenix_recovery")?;
+            skyward_sys::kmsg("stopped phoenix_recovery's reboot timer")?;
+        }
         // Some recovery binaries, such as fsck.f2fs, name the bootstrap
         // linker in their ELF interpreter. The recovery ramdisk has no
         // bootstrap folder; use the installed system's.
         let bootstrap = Path::new("/system/bin/bootstrap");
         let installed_bootstrap = Path::new("/mnt/system/system/bin/bootstrap");
-        if !bootstrap.exists() {
+        if std::fs::symlink_metadata(bootstrap).is_err() {
             // The target is mounted later, so the link is made while it may
             // still be dangling; it resolves once the installed system is up.
             std::os::unix::fs::symlink(installed_bootstrap, bootstrap)
