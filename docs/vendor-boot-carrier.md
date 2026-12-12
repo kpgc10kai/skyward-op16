@@ -280,6 +280,24 @@ init.svc.phoenix_recovery = stopped
 
 The fix is in the same commit as the MTP startup logging.
 
+## MTP
+
+When adb is already on configfs `f1`, the old MTP rule tried to symlink
+`ffs.mtp` over it and the port went to `none`. The rule now unbinds the UDC
+and removes `f1`/`f2` first, and Skyward binds `mtp,adb` directly from adb
+instead of stopping adbd:
+
+```text
+sys.usb.state          mtp,adb
+sys.usb.ffs.mtp.ready  1
+f1 -> ffs.mtp
+f2 -> ffs.adb
+```
+
+Windows sees `OnePlus 16 (PYB110)` under Portable Devices while ADB stays
+up. This is actual15.
+
+
 
 
 ## Key services
