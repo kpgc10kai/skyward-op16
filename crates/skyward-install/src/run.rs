@@ -17,12 +17,14 @@ use crate::script::{self, Bar, Request};
 use crate::signature::{self, Verdict};
 use crate::{Command, Event, Failure, Options, Outcome, Reflash, Refusal, Stage, ENGINE_LOG, SCRIPT_LOG};
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
+use skyward_bootimg::vendor_boot::VendorBoot;
+use skyward_bootimg::BootImage;
 use skyward_sys::worker::{Teller, Worker};
 use skyward_sys::{kmsg, prop};
 use skyward_vab::{Slot, SlotMaps, SnapshotState};
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
+use std::io::{self, BufRead, BufReader, Cursor, ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -823,6 +825,28 @@ fn flash_image(ctx: &mut Context, image: &Image, file_name: Option<&str>) -> Res
         Ok(other) => bail!("an image waiting for its partition was told {other:?}"),
     };
     let target = partitions.iter().find(|t| t.name == partition).with_context(|| format!("{partition} is not among {partitions:?}"))?;
+    // A recovery image on a vendor_boot carrier is not a partition write:
+    // splice its ramdisk into the stock vendor_boot of every chosen slot.
+    if target.name == "vendor_boot"
+        && matches!(image.kind, ImageKind::Boot { ramdisk: crate::image::Ramdisk::Recovery, .. })
+    {
+        ensure!(!layout.sparse, "a sparse recovery image cannot be spliced into vendor_boot");
+        ensure!(!slots.is_empty(), "no slot chosen for vendor_boot");
+        let mut package = File::open(fuse::PACKAGE).context("open the package")?;
+        let mut raw = vec![0u8; usize::try_from(layout.size).context("recovery image size")?];
+        package.read_exact(&mut raw).context("read the recovery image")?;
+        let boot = BootImage::parse(&raw).context("read the recovery image header")?;
+        ensure!(!boot.ramdisk.is_empty(), "the recovery image has no ramdisk");
+        for &slot in &slots {
+            let device = image::device(dir, "vendor_boot", slot);
+            let vendor = fs::read(&device).with_context(|| format!("read {}", device.display()))?;
+            let spliced = VendorBoot::splice_recovery(&vendor, &boot.ramdisk)
+                .with_context(|| format!("splice the recovery into {}", device.display()))?;
+            let mut cursor = Cursor::new(&spliced);
+            write_image(ctx, &mut cursor, &Layout::whole(spliced.len() as u64), std::slice::from_ref(&device), false)?;
+        }
+        return Ok(Done::Decided(Outcome::Flashed { partition, slots }));
+    }
     let mut file = BufReader::with_capacity(1 << 20, File::open(fuse::PACKAGE).context("open the package")?);
     match target.place {
         Place::Slotted => {

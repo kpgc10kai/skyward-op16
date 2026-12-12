@@ -1,7 +1,24 @@
 # vendor_boot install and keep design
 
-Status: design only. The current install path still targets a recovery
-partition.
+Status: the install path now splices a recovery image into `vendor_boot` on
+the vendor_boot carrier. The keep/restore-after-package step is still design
+only.
+
+## Implemented
+
+```text
+skyward-install/src/image.rs
+  a recovery image on the vendor_boot carrier targets vendor_boot
+skyward-install/src/run.rs
+  reads the chosen slot's vendor_boot
+  extracts the recovery image's ramdisk
+  VendorBoot::splice_recovery(stock, ramdisk)
+  writes and verifies the spliced vendor_boot
+```
+
+The raw `vendor_boot` image path is still refused; only the recovery-image
+splice is accepted. No device test of this path has been run yet.
+
 
 ## Where recovery is assumed
 
@@ -71,10 +88,9 @@ The existing backup already stores the whole `vendor_boot.img.000`.
 ## Not yet done
 
 ```text
-- carrier detection
-- install target mapping
-- keep/restore for vendor_boot
+- keep/restore for vendor_boot after a package writes the whole image
 - package images that write vendor_boot
+- device test of the splice install path
 ```
 
 No device write is part of this design step.
