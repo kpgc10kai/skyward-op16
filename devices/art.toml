@@ -1,0 +1,91 @@
+# OnePlus 16 (PYB110 / art) — Skyward device config draft.
+#
+# This is a draft for the vendor_boot recovery carrier. Skyward's packer
+# currently expects a standalone recovery partition; the art packer support
+# is tracked separately. Do not treat this file as a buildable configuration
+# until that support lands.
+
+[device]
+codename = "art"
+brand = "OnePlus"
+model = "OnePlus 16 (PYB110)"
+ab = true
+soc = { hans = "第五代骁龙®8至尊版移动平台", hant = "Snapdragon® 8 Elite Gen 5 行動平台", en = "Snapdragon 8 Elite Gen 5 Mobile Platform" }
+os_version_prop = "ro.build.version.incremental"
+
+[display]
+width = 1272
+height = 2772
+density = 480
+diagonal = 6.78
+corner_radius = 120
+
+[modules]
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
+# HBP touch stack used by art.
+load = [
+    "oplus_bsp_tp_common",
+    "oplus_bsp_tp_custom",
+    "oplus_bsp_tp_notify",
+    "oplus_hbp_core",
+    "oplus_bsp_tp_hbp_goodix_gt99x6",
+    "oplus_bsp_tp_hbp_oplus_t_series",
+    "oplus_bsp_tp_hbp_syna_s3910",
+]
+
+# HBP reports through its own input device. Add a write here only if a
+# recovery needs to force raw/position mode; the stock HBP path does not.
+[touch]
+writes = []
+
+[firmware]
+partition = "modem"
+
+[partitions]
+mounted = ["persist"]
+
+# The stock post-boot script settles the CPU clusters and idle states; it is
+# normally run by the installed system's init, which recovery does not run.
+[[service]]
+path = "/vendor/bin/sh"
+args = ["/vendor/bin/init.kernel.post_boot.sh"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system", "wakelock", "graphics"]
+
+[wlan]
+modules = ["rfkill", "cnss2", "qca_cld3_fig_v2"]
+writes = [{ path = "/sys/kernel/cnss/fs_ready", value = "1" }]
+interface = "wlan0"
+supplicant = "/vendor/bin/hw/wpa_supplicant"
+libraries = ["/system/lib64", "/vendor/lib64"]
+service = "android.hardware.wifi.supplicant.ISupplicant/default"
+# TODO: confirm the ColorOS connectivity probe.
+probe = "http://connectivitycheck.gstatic.com/generate_204"
+
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+data_skipped = [
+    "vendor/tzstorage",
+    "vendor/qtee",
+    "vendor/mitee",
+    "vendor/goodix",
+    "vendor/fingerprint",
+    "vendor/fpdata",
+    "vendor/misc/mi_fp",
+    "vendor/oplus",
+]
+
+[wipe]
+logs = [
+    "/data/opluslog",
+    "/data/vendor/diag",
+    "/data/vendor/log",
+    "/data/vendor/tombstones",
+    "/data/vendor/wlan_logs",
+]
+
+# [stock] is intentionally omitted: Skyward currently builds from a stock
+# recovery partition, while art uses a vendor_boot recovery fragment. The
+# vendor_boot packer support will define the stock input and hash fields.
