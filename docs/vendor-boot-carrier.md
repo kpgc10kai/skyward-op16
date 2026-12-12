@@ -250,6 +250,21 @@ The HBP5 service needs the installed system's `libapexsupport.so` from
 `/mnt/system/system/lib64`, and that folder must come after the vendor and
 odm folders so the vendor `libbinder.so` is not mixed with the system one.
 
+## Decrypt
+
+With `/system/bin/bootstrap` linked and the NXP weaver recognized, Decrypt
+succeeded on the art device with no lock-screen credential:
+
+```text
+The data partition is decrypted
+/dev/block/dm-17 on /data   f2fs rw
+/dev/block/dm-17 on /sdcard f2fs rw
+```
+
+KeyMint, Gatekeeper, Weaver and the secure element service were all running
+before the attempt.
+
+
 ## Key services
 
 The OnePlus `/odm/etc/init` files comment disabled lines with `//`, and its
