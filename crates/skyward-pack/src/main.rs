@@ -8,10 +8,9 @@ use std::path::{Path, PathBuf};
 
 mod avb;
 mod described;
-mod vendor_boot;
 
 use skyward_bootimg::{BootImage, Ramdisk};
-use vendor_boot::VendorBoot;
+use skyward_bootimg::vendor_boot::VendorBoot;
 
 /// Builds Skyward recovery images from a device's own stock images.
 #[derive(Parser)]
