@@ -6,6 +6,10 @@ English | [简体中文](README.zh-CN.md)
 
 Skyward is a recovery written in Rust, from scratch.
 
+> **OnePlus 16 (art / PYB110) port.** This fork adds the vendor_boot recovery
+> carrier, a device profile, and the OPlus/KeyMint/MTP fixes needed by art.
+> Status and remaining work: [docs/art-status.md](docs/art-status.md).
+
 <p align="center">
   <img src="assets/home.png" width="30%" alt="Home">
   <img src="assets/settings-dark.png" width="30%" alt="Settings in dark mode">
