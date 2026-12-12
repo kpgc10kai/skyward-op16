@@ -57,6 +57,29 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Build a Skyward recovery into a vendor_boot v4 recovery fragment.
+    VendorRecovery {
+        /// The device's stock vendor_boot image.
+        #[arg(long)]
+        stock: PathBuf,
+        /// Skyward built for the device (aarch64-linux-android).
+        #[arg(long)]
+        binary: PathBuf,
+        /// Skyward system-init built for the device.
+        #[arg(long)]
+        system_init: PathBuf,
+        /// The device configuration, devices/<codename>.toml.
+        #[arg(long)]
+        config: PathBuf,
+        #[arg(long)]
+        font: PathBuf,
+        #[arg(long)]
+        mono: PathBuf,
+        #[arg(long)]
+        mono_license: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Build a Skyward recovery image on top of the device's stock recovery:
     /// its init, adbd, SELinux policy and libraries stay, the recovery
     /// service becomes Skyward. The image fills the whole partition and ends
@@ -167,6 +190,41 @@ fn main() -> Result<()> {
                 .position(|entry| entry.name_str() == fragment)
                 .with_context(|| format!("fragment {fragment} is not in {}", image.display()))?;
             vendor.replace_fragment(index, std::fs::read(&ramdisk)?)?;
+            write_vendor(&out, &vendor, bytes.len())?;
+            Ok(())
+        }
+        Cmd::VendorRecovery { stock, binary, system_init, config, font, mono, mono_license, out } => {
+            let bytes = std::fs::read(&stock)?;
+            let mut vendor = VendorBoot::parse(&bytes)?;
+            let index = vendor.recovery_index()?;
+            let mut rd = Ramdisk::decode(&vendor.fragments[index].data)?;
+            if let Some(e) = rd.entries.iter().find(|e| e.name == "FFiles" || e.name.starts_with("twres")) {
+                anyhow::bail!("{} holds {}, which is not a stock recovery", stock.display(), e.name);
+            }
+            let read = |p: &PathBuf| std::fs::read(p).with_context(|| format!("read {}", p.display()));
+            skyward_config::DeviceConfig::load(&config)?;
+            rd.replace(paths::RECOVERY, read(&binary)?)?;
+            let (_, recovery) = paths::RECOVERY.rsplit_once('/').expect("the recovery binary is in a folder");
+            for command in paths::COMMANDS {
+                rd.link(command, recovery)?;
+            }
+            rd.add(paths::SYSTEM_INIT, 0o755, read(&system_init)?)?;
+            rd.add(paths::CONFIG, 0o644, read(&config)?)?;
+            rd.add(paths::FONT, 0o644, read(&font)?)?;
+            rd.add(paths::MONO, 0o644, read(&mono)?)?;
+            rd.add(paths::MONO_LICENSE, 0o644, read(&mono_license)?)?;
+            if rd.find(paths::TASK_PROFILES).is_none() {
+                rd.add(paths::TASK_PROFILES, 0o644, TASK_PROFILES.to_vec())?;
+            }
+            rd.add(paths::MTP_RC, 0o644, MTP_RC.to_vec())?;
+            let stock_props = &rd
+                .find(paths::PROP_DEFAULT)
+                .with_context(|| format!("{} is not in the ramdisk", paths::PROP_DEFAULT))?
+                .data;
+            let mut props = without(stock_props, &BUILD_VERSION);
+            props.extend_from_slice(b"\nro.secure=0\nro.adb.secure=0\nro.debuggable=1\nro.ota.allow_downgrade=true\n");
+            rd.replace(paths::PROP_DEFAULT, props)?;
+            vendor.replace_fragment(index, rd.encode()?)?;
             write_vendor(&out, &vendor, bytes.len())?;
             Ok(())
         }

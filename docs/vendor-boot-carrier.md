@@ -200,3 +200,22 @@ trailing AVB footer is zeroed, not copied
 This verifies the fragment splice and table rebuild. It does not yet verify
 a booted recovery or a Skyward-built ramdisk.
 
+## Vendor recovery test
+
+A dummy Skyward binary, system-init, font and mono font were packed into the
+art recovery fragment:
+
+```text
+input        op16-ota-301/extracted/vendor_boot.img
+output       100,663,296 bytes
+fragment 0   17,152,519 bytes, unchanged
+fragment 1   38,317,332 -> 53,240,779 bytes
+fragment 2   19,040,138 bytes, unchanged
+dtb          4,244,962 bytes, unchanged
+bootconfig   208 bytes, unchanged
+```
+
+The output fits the stock 96 MiB vendor_boot partition. The dummy files only
+prove the carrier; they are not a bootable Skyward recovery.
+
+
