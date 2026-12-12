@@ -449,6 +449,14 @@ pub fn named(file_name: &str) -> &str {
 /// phone has in both slots or in super: those are the partitions an update
 /// writes, where one it has once is its own to keep.
 pub fn targets(kind: ImageKind, named: Option<&str>, dir: &Path, logical: &[String]) -> Result<Vec<Target>> {
+    // A recovery image cannot be written raw to a phone whose recovery is a
+    // vendor_boot fragment; it would destroy the other fragments. The
+    // vendor_boot packer splices it instead.
+    if skyward_config::Carrier::detect(dir) == skyward_config::Carrier::VendorBoot
+        && matches!(kind, ImageKind::Boot { ramdisk: Ramdisk::Recovery, .. })
+    {
+        bail!("this phone keeps recovery in vendor_boot; a recovery image must be spliced, not written raw");
+    }
     let slotted = |name: &str| -> Result<bool> {
         for slot in [Slot::A, Slot::B] {
             let path = device(dir, name, slot);

@@ -53,6 +53,24 @@ pub enum Carrier {
     VendorBoot,
 }
 
+impl Carrier {
+    /// The carrier a phone's partition links under `dir` show: recovery when
+    /// it has a recovery partition, vendor_boot otherwise.
+    pub fn detect(dir: &Path) -> Self {
+        for name in ["recovery", "recovery_a"] {
+            if dir.join(name).exists() {
+                return Self::Recovery;
+            }
+        }
+        for name in ["vendor_boot", "vendor_boot_a"] {
+            if dir.join(name).exists() {
+                return Self::VendorBoot;
+            }
+        }
+        Self::Recovery
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct DeviceConfig {
     pub device: Device,

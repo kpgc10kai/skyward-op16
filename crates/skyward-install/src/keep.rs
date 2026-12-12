@@ -35,6 +35,11 @@ impl Kept {
     /// slot does not hold Skyward, as when it was started without being
     /// flashed.
     pub fn hold(dir: &Path, current: Slot) -> Result<Option<Kept>> {
+        // art has no recovery partition; keeping its fragment is a separate
+        // vendor_boot splice step.
+        if skyward_config::Carrier::detect(dir) == skyward_config::Carrier::VendorBoot {
+            return Ok(None);
+        }
         let (a, image_a) = read(&image::device(dir, PARTITION, Slot::A))?;
         let (b, image_b) = read(&image::device(dir, PARTITION, Slot::B))?;
         let (held, image) = match current {
