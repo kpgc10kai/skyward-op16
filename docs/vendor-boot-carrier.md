@@ -218,4 +218,22 @@ bootconfig   208 bytes, unchanged
 The output fits the stock 96 MiB vendor_boot partition. The dummy files only
 prove the carrier; they are not a bootable Skyward recovery.
 
+## Actual Skyward build
+
+```text
+Skyward binary      11 MiB, aarch64-linux-android, NDK r28c
+skyward-system-init  1.0 MiB, static
+output               100,663,296 bytes
+fragment 0           17,152,519 bytes, unchanged
+fragment 1           59,961,999 bytes
+fragment 2           19,040,138 bytes, unchanged
+dtb                  4,244,962 bytes, unchanged
+bootconfig           208 bytes, unchanged
+```
+
+The image has not been booted. The runtime still assumes a recovery partition
+for backup, update and reinstall paths; the carrier abstraction is the next
+step.
+
+
 
