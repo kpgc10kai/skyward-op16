@@ -452,10 +452,13 @@ pub fn targets(kind: ImageKind, named: Option<&str>, dir: &Path, logical: &[Stri
     // A recovery image cannot be written raw to a phone whose recovery is a
     // vendor_boot fragment; it would destroy the other fragments. The
     // vendor_boot packer splices it instead.
-    if skyward_config::Carrier::detect(dir) == skyward_config::Carrier::VendorBoot
-        && matches!(kind, ImageKind::Boot { ramdisk: Ramdisk::Recovery, .. })
-    {
-        bail!("this phone keeps recovery in vendor_boot; a recovery image must be spliced, not written raw");
+    if skyward_config::Carrier::detect(dir) == skyward_config::Carrier::VendorBoot {
+        if matches!(kind, ImageKind::Boot { ramdisk: Ramdisk::Recovery, .. }) {
+            bail!("this phone keeps recovery in vendor_boot; a recovery image must be spliced, not written raw");
+        }
+        if matches!(kind, ImageKind::VendorBoot) {
+            bail!("writing vendor_boot directly is not supported on this carrier; restore it from a backup with fastboot");
+        }
     }
     let slotted = |name: &str| -> Result<bool> {
         for slot in [Slot::A, Slot::B] {
@@ -897,6 +900,14 @@ mod tests {
 
     fn names(targets: &[Target]) -> Vec<(&str, Place)> {
         targets.iter().map(|t| (t.name.as_str(), t.place)).collect()
+    }
+
+    #[test]
+    fn a_vendor_boot_carrier_refuses_raw_recovery_and_vendor_boot_writes() {
+        let dir = phone(&["vendor_boot_a", "vendor_boot_b"]);
+        let recovery = ImageKind::Boot { kernel: true, ramdisk: Ramdisk::Recovery };
+        assert!(targets(recovery, None, dir.path(), &[]).unwrap_err().to_string().contains("must be spliced"));
+        assert!(targets(ImageKind::VendorBoot, None, dir.path(), &[]).unwrap_err().to_string().contains("not supported on this carrier"));
     }
 
     #[test]
