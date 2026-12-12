@@ -2,13 +2,24 @@
 
 # Skyward
 
+<p align="center">
+  <img alt="OnePlus 16" src="https://img.shields.io/badge/device-OnePlus%2016%20(art%20%2F%20PYB110)-1f6feb?style=for-the-badge">
+  <img alt="actual15" src="https://img.shields.io/badge/status-actual15-2ea043?style=for-the-badge">
+</p>
+
+## OnePlus 16 (art / PYB110) port
+
+This fork adds the `vendor_boot` recovery carrier, a device profile, and the
+OPlus/KeyMint/MTP fixes needed by art. The current test image is **actual15**:
+UI, touch, ADB, decrypt 3/3, backup/restore, MTP and individual-image install
+are verified. Remaining work is full OTA install and the `vendor_boot` install
+splice. See [docs/art-status.md](docs/art-status.md) for the full status.
+
+---
+
 English | [简体中文](README.zh-CN.md)
 
 Skyward is a recovery written in Rust, from scratch.
-
-> **OnePlus 16 (art / PYB110) port.** This fork adds the vendor_boot recovery
-> carrier, a device profile, and the OPlus/KeyMint/MTP fixes needed by art.
-> Status and remaining work: [docs/art-status.md](docs/art-status.md).
 
 <p align="center">
   <img src="assets/home.png" width="30%" alt="Home">
