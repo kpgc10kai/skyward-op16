@@ -264,6 +264,9 @@ The data partition is decrypted
 KeyMint, Gatekeeper, Weaver and the secure element service were all running
 before the attempt.
 
+Three recovery reboots were each followed by a successful empty-credential
+Decrypt, with `/data` and `/sdcard` mounted from `dm-17` every time.
+
 
 ## Key services
 
