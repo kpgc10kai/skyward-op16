@@ -3036,11 +3036,19 @@ impl Pages<'_> {
             (true, None) => match Transfer::start(self.cfg, &self.info, self.app.state.zone()) {
                 Ok(t) => {
                     self.transfer = Some(t);
-                    if rests
-                        && let Err(e) = skyward_sys::usb::switch(skyward_sys::usb::resting(), USB_TIMEOUT)
-                    {
-                        skyward_sys::kmsg(&format!("the port did not take file transfer: {e:#}"))?;
-                        self.app.report(&format!("{e:#}"), now);
+                    if rests {
+                        let port = skyward_sys::usb::resting();
+                        // Going through "none" stops adbd, and the mtp,adb
+                        // rule then waits for an ffs.ready that never returns.
+                        // From adb, bind the MTP function directly.
+                        let switched = match skyward_sys::prop("sys.usb.state").as_deref() {
+                            Some("adb") => skyward_sys::usb::set(port, USB_TIMEOUT),
+                            _ => skyward_sys::usb::switch(port, USB_TIMEOUT),
+                        };
+                        if let Err(e) = switched {
+                            skyward_sys::kmsg(&format!("the port did not take file transfer: {e:#}"))?;
+                            self.app.report(&format!("{e:#}"), now);
+                        }
                     }
                 }
                 Err(e) => {
