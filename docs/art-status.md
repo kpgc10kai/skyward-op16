@@ -47,10 +47,13 @@ actual12, actual13  no USB / touch after boot
 
 ```text
 - full OTA ZIP install
-- vendor_boot install splice from a recovery image
-- carrier keep/restore for installs that write vendor_boot
+- keep/restore for installs that write vendor_boot
+- device test of the vendor_boot install splice
 - MTP host-side edge cases
 ```
+
+The install path now splices a recovery image into the stock vendor_boot on
+this carrier; it has unit tests and compiles, but has not been flashed on art.
 
 ## Notes
 
