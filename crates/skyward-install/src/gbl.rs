@@ -11,6 +11,40 @@ use std::process::Command;
 const MODULE: &str = "/data/adb/modules/gbl_root_hawi";
 const SCRIPT: &str = "/data/adb/modules/gbl_root_hawi/bin/bl_flasher.sh";
 
+/// Whether the module directory exists.
+pub fn installed() -> bool {
+    Path::new(MODULE).exists()
+}
+
+/// Whether the module reports itself as applied, from its `status` command.
+/// None when the module is not installed.
+pub fn applied() -> Result<Option<bool>> {
+    if !installed() {
+        return Ok(None);
+    }
+    if !Path::new(SCRIPT).exists() {
+        return Ok(Some(false));
+    }
+    let output = Command::new("/system/bin/sh")
+        .arg(SCRIPT)
+        .arg("status")
+        .output()
+        .with_context(|| format!("run {SCRIPT} status"))?;
+    if !output.status.success() {
+        return Ok(Some(false));
+    }
+    Ok(Some(parse_installed(&String::from_utf8_lossy(&output.stdout)).unwrap_or(false)))
+}
+
+fn parse_installed(status: &str) -> Option<bool> {
+    status
+        .split('|')
+        .find_map(|field| field.strip_prefix("INSTALLED="))
+        .and_then(|value| value.trim().parse::<u8>().ok())
+        .map(|value| value == 1)
+}
+
+
 /// Patch the inactive slot with gbl-root-hawi, if the module is installed.
 ///
 /// `qmcs` keeps the qmcs menu in step; `vendor_boot` and `init_boot` ask the
@@ -48,5 +82,17 @@ pub fn patch_inactive(qmcs: bool, vendor_boot: bool, init_boot: bool) -> Result<
     }
     let _ = skyward_sys::kmsg(&format!("install: gbl-root-hawi {mode}: {text}"));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_installed;
+
+    #[test]
+    fn status_reports_whether_it_is_applied() {
+        assert_eq!(parse_installed("CURRENT_SLOT=_b|STATE=idle|INSTALLED=1\n"), Some(true));
+        assert_eq!(parse_installed("CURRENT_SLOT=_b|STATE=idle|INSTALLED=0\n"), Some(false));
+        assert_eq!(parse_installed("CURRENT_SLOT=_b|STATE=idle\n"), None);
+    }
 }
 
