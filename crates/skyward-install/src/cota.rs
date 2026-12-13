@@ -55,6 +55,9 @@ pub fn clear_target_in(super_dev: &Path, target: Slot) -> Result<()> {
     for name in before.partitions.iter().filter_map(|p| p.name.strip_suffix(suffix)) {
         after.remove(&format!("{name}{suffix}"));
     }
+    for name in before.partitions.iter().filter_map(|p| p.name.strip_suffix(&format!("{suffix}-cow"))) {
+        after.remove(&format!("{name}{suffix}-cow"));
+    }
     if after != before {
         skyward_lp::write(super_dev, &after, &[target.number()]).context("clear the target metadata")?;
     }
