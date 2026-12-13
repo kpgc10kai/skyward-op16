@@ -196,3 +196,24 @@ Order:
 
 Skyward's `Metadata::add_shared` and `cota::prepare_modules_in` implement
 step 5 without copying 2.4GB.
+
+### Correction after the five-pass log review
+
+The OPPO update_engine does not create my_company / my_preload.
+
+```text
+14:24:09.564  Skip deleting partitions for partial update
+14:24:09.773  my_company_a isn't included in the payload, skipping the cow creation
+14:24:09.774  my_preload_a isn't included in the payload, skipping the cow creation
+14:24:11.309  Successfully unmapped snapshot my_company_a
+14:24:11.316  Successfully unmapped snapshot my_preload_a
+14:24:11.466  Updated logical partition table at slot 0
+```
+
+The target A metadata already held the module entries before the update.
+There is no add, resize, or copy of either module in the log. The shared
+A/B extents were therefore established before this OTA, by the factory
+image or by COTA, not by update_engine.
+
+Skyward's `cota::prepare_modules_in` is an addition for a target that
+really is missing the entries; it is not a step the OPPO updater performs.
