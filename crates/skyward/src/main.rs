@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 use skyward_config::{ramdisk, DeviceConfig};
 #[cfg(target_os = "android")]
@@ -66,6 +66,16 @@ enum Cmd {
     /// Print the suffix of the slot the phone runs from and, where the
     /// phone's boot control runs, what it holds of each slot.
     Slot,
+    /// Add the OPPO module partitions to the inactive slot. Without
+    /// `--apply`, only say what is missing.
+    #[cfg(target_os = "android")]
+    Cota {
+        /// Write the target metadata; without it, only report.
+        #[arg(long)]
+        apply: bool,
+        /// Target slot, a or b; defaults to the slot not running.
+        slot: Option<String>,
+    },
     /// List modules in dependency load order from a source directory.
     Modules {
         #[arg(long, default_value = "/vendor/lib/modules")]
@@ -239,6 +249,8 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Info { config } => info(&config),
         Cmd::Slot => slot(),
+        #[cfg(target_os = "android")]
+        Cmd::Cota { apply, slot } => cota(apply, slot.as_deref()),
         Cmd::Modules { source } => modules(&source),
         Cmd::Load { config, names } => {
             let cfg = DeviceConfig::load(&config)?;
@@ -975,6 +987,27 @@ fn identify(path: &Path) -> Result<()> {
             }
         }
         Package::Unknown => println!("nothing this recovery installs"),
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+fn cota(apply: bool, chosen: Option<&str>) -> Result<()> {
+    let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
+    let target = match chosen {
+        None => current.other(),
+        Some("a" | "A") => skyward_vab::Slot::A,
+        Some("b" | "B") => skyward_vab::Slot::B,
+        Some(other) => bail!("unknown slot {other:?}; use a or b"),
+    };
+    let missing = skyward_install::cota::missing_modules(target)?;
+    println!("current {} target {}", current.suffix(), target.suffix());
+    println!("missing {:?}", missing);
+    if apply {
+        skyward_install::cota::prepare_modules(target)?;
+        println!("prepared {} for COTA", target.suffix());
+    } else {
+        println!("dry run only; pass --apply to write the target metadata");
     }
     Ok(())
 }
