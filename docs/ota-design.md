@@ -240,3 +240,24 @@ really is missing the entries; it is not a step the OPPO updater performs.
 
 No super image was flashed. The full OTA path is still behind
 `skyward.ota.allow=1`.
+
+### File-backed super rehearsal (2026-12-13)
+
+```text
+sparse super -> raw image
+skyward cota --super raw --from a --forget b
+skyward cota --super raw --from a --apply b
+skyward lp --super raw --slot 1
+```
+
+The rehearsal caught a real bug: the target module entries were first put in
+the A group, so the fix now selects
+`qti_dynamic_partitions<target suffix>` explicitly. After the fix:
+
+```text
+my_company_b  qti_dynamic_partitions_b  335872
+my_preload_b  qti_dynamic_partitions_b  2488041472
+extents equal to my_company_a / my_preload_a
+```
+
+No device block device was written during this rehearsal.
