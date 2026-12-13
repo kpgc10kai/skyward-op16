@@ -608,6 +608,9 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     }
     Ok(match code? {
         0 => {
+            // The OTA wrote stock init_boot; put KernelSU back before the
+            // gbl-root-hawi first-stage patch and the reboot.
+            crate::ksu::patch_inactive_init_boot(slot.other()).context("patch the inactive init_boot with KernelSU")?;
             // The gbl-root-hawi module patches the inactive slot first; its
             // vendor_boot changes must be in place before Skyward splices
             // its recovery fragment back in.

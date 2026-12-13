@@ -11,6 +11,7 @@ pub mod fuse;
 pub mod gbl;
 pub mod image;
 pub mod keep;
+pub mod ksu;
 pub mod ota;
 pub mod package;
 pub mod script;

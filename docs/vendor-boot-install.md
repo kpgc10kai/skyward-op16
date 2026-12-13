@@ -25,21 +25,27 @@ On the vendor_boot carrier, `VendorKept` holds the recovery fragment from the
 current slot before the update. After update_engine finishes, the installer:
 
 ```text
-1. runs gbl-root-hawi's inactive-slot patch, if the module is installed
+1. runs KernelSU's `boot-patch --partition init_boot --ota`
+   - reads the inactive slot's stock init_boot from the OTA
+   - writes the patched image to the OTA slot and reads it back
+2. runs gbl-root-hawi's inactive-slot patch, if the module is installed
    - UefiSecApp is always patched by the module
    - qmcs is on by default
    - vendor_boot and init_boot are optional
-2. reads the new vendor_boot of the OTA slot
-3. splices the held Skyward fragment into it
-4. writes and reads back the whole vendor_boot
+3. reads the new vendor_boot of the OTA slot
+4. splices the held Skyward fragment into it
+5. writes and reads back the whole vendor_boot
 ```
 
-Running gbl-root-hawi first matters: if it patches vendor_boot, the Skyward
+KernelSU goes first because the gbl-root-hawi first-stage patch may touch
+init_boot; the order was chosen as KernelSU, then gbl. Running gbl-root-hawi
+before the vendor_boot splice matters: if it patches vendor_boot, the Skyward
 fragment is spliced into the patched image rather than being overwritten by
 the module.
 
-If the module is absent, the installer skips step 1. If it fails, the
-installer does not reflash and does not reboot.
+If KernelSU is absent, the installer skips step 1. If the gbl module is
+absent, it skips step 2. If either present step fails, the installer does
+not reflash and does not reboot.
 
 
 
