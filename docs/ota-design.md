@@ -217,3 +217,26 @@ image or by COTA, not by update_engine.
 
 Skyward's `cota::prepare_modules_in` is an addition for a target that
 really is missing the entries; it is not a step the OPPO updater performs.
+
+### Shared-extent recovery test (2026-12-13)
+
+```text
+1. cota b --forget
+   target B metadata lost my_company_b / my_preload_b
+2. cota b
+   missing ["my_company", "my_preload"]
+3. cota b --apply
+   source A extents copied into target B metadata
+4. B extents equal A:
+   my_company  0..655     linear super 24254464
+   my_preload  0..4665431 linear super 24256512
+5. fastboot --set-active=b; reboot
+   ro.boot.slot_suffix=_b, sys.boot_completed=1
+   /my_company  dm-32 my_company-verity
+   /my_preload  dm-37 my_preload-verity
+6. fastboot --set-active=a; reboot
+   ro.boot.slot_suffix=_a, sys.boot_completed=1
+```
+
+No super image was flashed. The full OTA path is still behind
+`skyward.ota.allow=1`.
