@@ -1,4 +1,4 @@
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, Context, Result};\n#[cfg(target_os = "android")]\nuse anyhow::bail;
 use clap::{Parser, Subcommand};
 use skyward_config::{ramdisk, DeviceConfig};
 #[cfg(target_os = "android")]
@@ -1004,8 +1004,12 @@ fn cota(apply: bool, chosen: Option<&str>) -> Result<()> {
     println!("current {} target {}", current.suffix(), target.suffix());
     println!("missing {:?}", missing);
     if apply {
-        skyward_install::cota::prepare_modules(target)?;
-        println!("prepared {} for COTA", target.suffix());
+        if missing.is_empty() {
+            println!("nothing to prepare");
+        } else {
+            skyward_install::cota::prepare_modules(target)?;
+            println!("prepared {} for COTA", target.suffix());
+        }
     } else {
         println!("dry run only; pass --apply to write the target metadata");
     }
@@ -1087,3 +1091,4 @@ fn modules(source: &str) -> Result<()> {
     }
     Ok(())
 }
+
