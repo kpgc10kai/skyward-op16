@@ -70,3 +70,16 @@ No release is being prepared from this status.
 
 
 
+
+## Full OTA attempt
+
+The OP16 full OTA reached update_engine but failed before writing the payload:
+
+``text
+Error 20: kDownloadStateInitializationError
+my_company_a is not in super partition metadata
+Device file /dev/block/bootdevice/by-name/my_company_a does not exist
+``
+
+slot B still boots (C.545fbdf..., _b); slot A's metadata is the mismatch.
+
