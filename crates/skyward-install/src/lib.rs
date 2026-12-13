@@ -8,6 +8,7 @@ pub mod asked;
 pub mod blockmap;
 pub mod commands;
 pub mod fuse;
+pub mod gbl;
 pub mod image;
 pub mod keep;
 pub mod ota;
@@ -15,6 +16,7 @@ pub mod package;
 pub mod script;
 pub mod signature;
 pub mod upgrade;
+pub mod vendor_keep;
 pub mod wipe;
 
 #[cfg(target_os = "android")]
@@ -68,6 +70,13 @@ pub struct Options {
     /// A zip with an install script runs only if it was signed with one of
     /// the keys the phone's updates are signed with.
     pub signed: bool,
+    /// After an OTA, patch the inactive slot's qmcs menu with the
+    /// gbl-root-hawi module. UefiSecApp is always patched by that module.
+    pub gbl_qmcs: bool,
+    /// Also let gbl-root-hawi patch vendor_boot on the inactive slot.
+    pub gbl_vendor_boot: bool,
+    /// Also let gbl-root-hawi patch init_boot on the inactive slot.
+    pub gbl_init_boot: bool,
 }
 
 /// What the installer tells the screen, in the order it happens.

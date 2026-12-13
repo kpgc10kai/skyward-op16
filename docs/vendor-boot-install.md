@@ -19,6 +19,29 @@ skyward-install/src/run.rs
 The raw `vendor_boot` image path is still refused; only the recovery-image
 splice is accepted. No device test of this path has been run yet.
 
+## Keep across an OTA
+
+On the vendor_boot carrier, `VendorKept` holds the recovery fragment from the
+current slot before the update. After update_engine finishes, the installer:
+
+```text
+1. runs gbl-root-hawi's inactive-slot patch, if the module is installed
+   - UefiSecApp is always patched by the module
+   - qmcs is on by default
+   - vendor_boot and init_boot are optional
+2. reads the new vendor_boot of the OTA slot
+3. splices the held Skyward fragment into it
+4. writes and reads back the whole vendor_boot
+```
+
+Running gbl-root-hawi first matters: if it patches vendor_boot, the Skyward
+fragment is spliced into the patched image rather than being overwritten by
+the module.
+
+If the module is absent, the installer skips step 1. If it fails, the
+installer does not reflash and does not reboot.
+
+
 
 ## Where recovery is assumed
 

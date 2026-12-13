@@ -48,13 +48,13 @@ actual12, actual13  no USB / touch after boot
 
 ```text
 - full OTA ZIP install
-- keep/restore for installs that write vendor_boot
+- device test of vendor_boot keep across an OTA
 
 - MTP host-side edge cases
 ```
 
 The install path splices a recovery image into the stock vendor_boot on
-this carrier. actual16 flashed the splice into vendor_boot_b and read back the expected hash.
+this carrier. actual16 flashed the splice into vendor_boot_b and read back the expected hash. VendorKept and the gbl-root-hawi hook are implemented but not yet tried with a real OTA.
 
 ## Notes
 
@@ -63,4 +63,5 @@ take a fresh backup before a destructive full-OTA test.
 
 The device was flashed to actual16 as part of the install-splice
 verification.
+
 

@@ -10,7 +10,8 @@ use crate::blockmap::BlockMap;
 use crate::ffs::{Endpoints, Shared, Usb};
 use crate::fuse::{self, Fault, LocalFile, Mount};
 use crate::image::{self, Image, ImageKind, Layout, Place, Target};
-use crate::keep::Kept;
+use crate::keep::Kept as RecoveryKept;
+use crate::vendor_keep::VendorKept;
 use crate::ota::{self, Log, Status};
 use crate::package::{self, Build, Package, Phone, Update};
 use crate::script::{self, Bar, Request};
@@ -607,6 +608,11 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     }
     Ok(match code? {
         0 => {
+            // The gbl-root-hawi module patches the inactive slot first; its
+            // vendor_boot changes must be in place before Skyward splices
+            // its recovery fragment back in.
+            crate::gbl::patch_inactive(ctx.options.gbl_qmcs, ctx.options.gbl_vendor_boot, ctx.options.gbl_init_boot)
+                .context("patch the inactive slot with gbl-root-hawi")?;
             if let Some(kept) = &kept {
                 reflash(ctx, kept, Ok(slot.other()));
             }
@@ -616,6 +622,13 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     })
 }
 
+/// This recovery, held before an install writes, in whichever partition
+/// layout the phone keeps it.
+enum Kept {
+    Recovery(RecoveryKept),
+    Vendor(VendorKept),
+}
+
 /// This recovery, held before an install writes, when the screen asked to
 /// keep it in the recovery partitions; none when it was started without
 /// being flashed.
@@ -623,29 +636,53 @@ fn hold(ctx: &Context, current: Slot) -> Result<Option<Kept>> {
     if !ctx.options.keep {
         return Ok(None);
     }
-    let kept = Kept::hold(Path::new(skyward_block::BY_NAME), current).context("hold this recovery from its partition")?;
+    let dir = Path::new(skyward_block::BY_NAME);
+    if skyward_config::Carrier::detect(dir) == skyward_config::Carrier::VendorBoot {
+        let kept = VendorKept::hold(dir, current).context("hold this recovery from vendor_boot")?;
+        if kept.is_none() {
+            let _ = kmsg("install: vendor_boot does not hold Skyward, so there is none to keep");
+        }
+        return Ok(kept.map(Kept::Vendor));
+    }
+    let kept = RecoveryKept::hold(dir, current).context("hold this recovery from its partition")?;
     if kept.is_none() {
         let _ = kmsg("install: the recovery partition does not hold Skyward, so there is none to keep");
     }
-    Ok(kept)
+    Ok(kept.map(Kept::Recovery))
 }
 
 /// Write this recovery back into the recovery partitions the install wrote
 /// over and into that of `next`, the slot that starts next, telling the
 /// screen how far it is and then how it went.
 fn reflash(ctx: &Context, kept: &Kept, next: Result<Slot>) {
-    let slots = match next.and_then(|next| kept.wanted(next)) {
-        Ok(slots) if slots.is_empty() => return,
-        Ok(slots) => slots,
-        Err(e) => return ctx.send(Event::Reflashed(Reflash::Failed(format!("{e:#}")))),
-    };
-    let mut told: Option<Instant> = None;
-    let written = kept.write(&slots, &mut |done, total| {
-        if done == total || told.is_none_or(|t| t.elapsed() >= PROGRESS_EVERY) {
-            ctx.send(Event::Progress(Stage::Reflashing { done, total }));
-            told = Some(Instant::now());
+    let (slots, written) = match kept {
+        Kept::Recovery(kept) => {
+            let slots = match next.and_then(|next| kept.wanted(next)) {
+                Ok(slots) if slots.is_empty() => return,
+                Ok(slots) => slots,
+                Err(e) => return ctx.send(Event::Reflashed(Reflash::Failed(format!("{e:#}")))),
+            };
+            let written = kept.write(&slots, &mut |done, total| {
+                ctx.send(Event::Progress(Stage::Reflashing { done, total }));
+            });
+            (slots, written)
         }
-    });
+        Kept::Vendor(kept) => {
+            let slots = match next.and_then(|next| kept.wanted(next)) {
+                Ok(slots) if slots.is_empty() => return,
+                Ok(slots) => slots,
+                Err(e) => return ctx.send(Event::Reflashed(Reflash::Failed(format!("{e:#}")))),
+            };
+            let mut told: Option<Instant> = None;
+            let written = kept.write(&slots, &mut |done, total| {
+                if done == total || told.is_none_or(|t| t.elapsed() >= PROGRESS_EVERY) {
+                    ctx.send(Event::Progress(Stage::Reflashing { done, total }));
+                    told = Some(Instant::now());
+                }
+            });
+            (slots, written)
+        }
+    };
     let _ = kmsg(&format!("install: this recovery written back to {slots:?}: {written:?}"));
     ctx.send(Event::Reflashed(match written {
         Ok(()) => Reflash::Written(slots),
