@@ -841,15 +841,17 @@ pub fn install(cx: &Ctx) -> Frame {
         y = widgets::footnote(&mut c, t, f, options.bottom, l.pick(texts::install::FLASH_SKYWARD_AGAIN_NOTE));
     }
     if cx.state.gbl_applied == Some(true) {
-        let title_y = widgets::section(&mut c, t, f, y + t.m.card_gap, "gbl-root-hawi Patcher");
         let rows = [
+            Row::new("gbl-root-hawi Patcher")
+                .icon(PURPLE, Icon::Shield)
+                .subtitle("Patches the inactive slot before reboot"),
             Row::new("Update qmcs (gbl-root-hawi)").trail(Trail::Switch(cx.state.gbl_qmcs)),
             Row::new("Patch vendor_boot (gbl-root-hawi)").trail(Trail::Switch(cx.state.gbl_vendor_boot)),
             Row::new("Patch init_boot (gbl-root-hawi)").trail(Trail::Switch(cx.state.gbl_init_boot)),
         ];
-        let options = widgets::list(&mut c, t, f, title_y, &rows);
+        let options = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
         out.extend(hits(
-            &options.rows,
+            &options.rows[1..],
             &[
                 Action::Toggle(Switch::GblQmcs),
                 Action::Toggle(Switch::GblVendorBoot),
