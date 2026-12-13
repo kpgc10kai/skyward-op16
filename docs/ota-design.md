@@ -151,3 +151,48 @@ Skyward full OTA
   disabled by default; experimental only, after a restore set exists
 ``
 
+
+## Measured OPPO flow (2026-12-13)
+
+The local updater to slot A left these facts:
+
+```text
+my_preload_a  extents 0..4665431 linear super 24256512
+my_preload_b  extents 0..4665431 linear super 24256512
+              both 2,388,701,184 bytes, hash d742f6f7...
+```
+
+The A and B module partitions share the same super extents. They are not
+copied, and they are not empty placeholders.
+
+```text
+payload dynamic partitions
+  target COW created: system_a-cow, vendor_a-cow, ...
+  base target partition kept
+
+payload-external modules
+  my_company / my_preload
+  target metadata entry points at the source extents
+
+physical A/B partitions
+  boot, init_boot, vendor_boot, dtbo, vbmeta, modem, ...
+  written directly to the target slot
+```
+
+Order:
+
+```text
+1. verify payload
+2. reset old update state/snapshots
+3. PreparePartitionsForUpdate
+4. create target COW for payload partitions
+5. add shared-extent entries for my_company / my_preload
+6. write payload to COW; write physical partitions
+7. verify COW and untouched modules
+8. postinstall (otapreopt_script / checkpoint_gc)
+9. unmap, switch target slot
+10. reboot; merge COW; COTA mounts modules
+```
+
+Skyward's `Metadata::add_shared` and `cota::prepare_modules_in` implement
+step 5 without copying 2.4GB.
