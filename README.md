@@ -4,13 +4,13 @@
 
 <p align="center">
   <img alt="OnePlus 16" src="https://img.shields.io/badge/device-OnePlus%2016%20(art%20%2F%20PYB110)-1f6feb?style=for-the-badge">
-  <img alt="actual33" src="https://img.shields.io/badge/status-actual33-2ea043?style=for-the-badge">
+  <img alt="actual33" src="https://img.shields.io/badge/status-actual38-2ea043?style=for-the-badge">
 </p>
 
 ## OnePlus 16 (art / PYB110) port
 
 This fork adds the `vendor_boot` recovery carrier, a device profile, and the
-OPlus/KeyMint/MTP fixes needed by art. The current test image is **actual33**:
+OPlus/KeyMint/MTP fixes needed by art. The current test image is **actual38**:
 UI, touch, ADB, decrypt 3/3, backup/restore, MTP, individual-image install,
 the `vendor_boot` install splice, the gbl-root-hawi options, ADB sideload and
 Wi-Fi scan/join are verified. Skyward's own full OTA is intentionally disabled
@@ -313,3 +313,4 @@ for two texts that run into each other.
 ## License
 
 [GPL-3.0-or-later](LICENSE)
+
