@@ -1561,10 +1561,16 @@ impl<'a> Pages<'a> {
         if self.transfer.is_some()
             && !self.fastboot
             && !self.sideloading
-            && let Err(e) = skyward_sys::usb::switch(skyward_sys::usb::resting(), USB_TIMEOUT)
         {
-            skyward_sys::kmsg(&format!("the port did not take file transfer: {e:#}"))?;
-            self.app.report(&format!("{e:#}"), monotonic_ms());
+            let port = skyward_sys::usb::resting();
+            let switched = match skyward_sys::prop("sys.usb.state").as_deref() {
+                Some("adb") => skyward_sys::usb::set(port, USB_TIMEOUT),
+                _ => skyward_sys::usb::switch(port, USB_TIMEOUT),
+            };
+            if let Err(e) = switched {
+                skyward_sys::kmsg(&format!("the port did not take file transfer: {e:#}"))?;
+                self.app.report(&format!("{e:#}"), monotonic_ms());
+            }
         }
         if let Some(slot) = self.info.slot {
             let standing = skyward_vab::standing(slot)?;
