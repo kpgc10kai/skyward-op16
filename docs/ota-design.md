@@ -1,6 +1,6 @@
 # Skyward full OTA — design
 
-Status: design draft. Full OTA stays disabled in v0.1.0.
+Status: delegated. The OPPO local updater owns normal full OTA; Skyward keeps its own full OTA disabled.
 
 ## Goals
 
@@ -133,3 +133,21 @@ Phase 4  optional "Prepare inactive slot" tool, separate from OTA
 - KernelSU / gbl / vendor splice fails after a successful payload
 - reboot back to the active slot after a failure
 ```
+
+## Role split (decided)
+
+``text
+OPPO local updater
+  full OTA, system + COW + COTA module images
+  first-time target-slot initialization
+
+Skyward
+  recovery UI, decrypt, backup / restore
+  image install, vendor_boot splice
+  KernelSU and gbl-root-hawi patching
+  ADB sideload (package install, not full OTA)
+
+Skyward full OTA
+  disabled by default; experimental only, after a restore set exists
+``
+
