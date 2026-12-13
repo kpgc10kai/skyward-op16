@@ -17,6 +17,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const CPU: &str = "/sys/devices/system/cpu";
 const POWER_SUPPLY: &str = "/sys/class/power_supply";
 const SYS_BLOCK: &str = "/sys/class/block";
+const SOC_ID: &str = "/sys/devices/soc0/soc_id";
 
 /// What the recovery shows about the device. A source that may legitimately
 /// be absent (no battery driver loaded, build properties missing from the
@@ -147,6 +148,30 @@ pub fn collect(cfg: &DeviceConfig) -> Result<DeviceInfo> {
 /// The phone's details with `battery` for the battery, read apart: by one
 /// who reads it oftener than the rest, or who goes on without it where it
 /// cannot be read, as the pages do when they come up.
+/// The SoC the phone actually carries. A build property wins; otherwise
+/// the kernel's `soc_id` names it, and a device whose id this build does
+/// not know keeps the name from its configuration.
+fn soc(system: &SystemProps, cfg: &DeviceConfig) -> Option<skyward_config::Names> {
+    if let Some(model) = system.get("ro.soc.model").filter(|model| !model.trim().is_empty()) {
+        return Some(skyward_config::Names { hans: model.clone(), hant: model.clone(), en: model });
+    }
+    let id = read_opt(SOC_ID).ok().flatten();
+    id.as_deref().and_then(soc_names).or_else(|| cfg.device.soc.clone())
+}
+
+fn soc_names(id: &str) -> Option<skyward_config::Names> {
+    let (hans, hant, en) = match id.trim() {
+        // SM8975, Snapdragon 8 Elite Extreme Gen 6.
+        "707" => (
+            "第六代骁龙®8至尊版移动平台",
+            "Snapdragon® 8 Elite Extreme Gen 6 行動平台",
+            "Snapdragon 8 Elite Extreme Gen 6 Mobile Platform",
+        ),
+        _ => return None,
+    };
+    Some(skyward_config::Names { hans: hans.into(), hant: hant.into(), en: en.into() })
+}
+
 pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<DeviceInfo> {
     let d = &cfg.display;
     let unlocked = match skyward_block::boot_param("androidboot.vbmeta.device_state")?.as_deref() {
@@ -156,17 +181,23 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         Some(other) => bail!("androidboot.vbmeta.device_state {other:?}"),
     };
     let system = SystemProps::current()?;
+    let kept = |name: &str| kept_property(Path::new("/data"), name).ok().flatten();
     Ok(DeviceInfo {
         // The system names the exact edition; the configured model covers a
         // system whose partitions are not mounted.
         model: system.get("ro.product.marketname").unwrap_or_else(|| cfg.device.model.clone()),
         codename: cfg.device.codename.clone(),
-        soc: cfg.device.soc.clone(),
+        soc: soc(&system, cfg),
         cpu: cpu(Path::new(CPU))?,
         ram_kib: mem_total(&read("/proc/meminfo")?)?,
         panel: (d.width > 0 && d.height > 0).then_some((d.width, d.height)),
         screen: d.diagonal,
-        os_version: system.get(&cfg.device.os_version_prop),
+        os_version: system
+            .get(&cfg.device.os_version_prop)
+            .or_else(|| kept(&cfg.device.os_version_prop))
+            .or_else(|| system.get("ro.build.version.ota"))
+            .or_else(|| system.get("ro.build.display.ota"))
+            .or_else(|| system.get("ro.build.version.incremental")),
         android: system.get("ro.build.version.release"),
         locale: system.get("ro.product.locale"),
         time_zone: system.get(TIME_ZONE).filter(|zone| !zone.is_empty()),
@@ -210,6 +241,12 @@ struct KeptProp {
 /// data partition made afresh keeps none until the system has started from
 /// it.
 pub fn kept_time_zone(data: &Path) -> Result<Option<String>> {
+    kept_property(data, TIME_ZONE)
+}
+
+/// One of the properties init keeps in the data partition mounted at
+/// `data`, or `None` where it keeps none of that name.
+pub fn kept_property(data: &Path, name: &str) -> Result<Option<String>> {
     use prost::Message;
     let path = data.join(KEPT_PROPS);
     let bytes = match fs::read(&path) {
@@ -218,8 +255,8 @@ pub fn kept_time_zone(data: &Path) -> Result<Option<String>> {
         Err(e) => return Err(e).with_context(|| format!("read {}", path.display())),
     };
     let kept = KeptProps::decode(bytes.as_slice()).with_context(|| format!("read {} as init's kept properties", path.display()))?;
-    let zone = kept.properties.into_iter().find(|p| p.name.as_deref() == Some(TIME_ZONE)).and_then(|p| p.value);
-    Ok(zone.filter(|zone| !zone.is_empty()))
+    let value = kept.properties.into_iter().find(|p| p.name.as_deref() == Some(name)).and_then(|p| p.value);
+    Ok(value.filter(|value| !value.is_empty()))
 }
 
 /// Build properties of the system the About page describes.
