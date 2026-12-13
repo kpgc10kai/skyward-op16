@@ -285,3 +285,29 @@ No device block device was written during this rehearsal.
 
 The first pass caught the zero-size placeholder bug; pass 1 also
 confirmed the target group fix.
+
+## 2026-12-13 full-OTA attempts (actual47–actual50)
+
+All attempts stopped before writing the payload.
+
+```text
+1. B modules missing after booting B
+   update_engine: my_company_b is not in super partition metadata
+
+2. AOSP update_engine rebuilds the target metadata with payload
+   partitions only; the module entries disappear
+   => LD_PRELOAD shim built for RemovePartition / RemoveGroupAndPartitions
+
+3. shim too broad: "Group already exists: cow"
+   => selective shim keeps my_company/my_preload, lets cow go
+
+4. shim selective, B populated: ErrorCode::kNotEnoughSpace (60)
+5. B cleared to empty: still kNotEnoughSpace (60)
+   snapshot path attempts, then "Not using snapshot ... because sideloading"
+```
+
+No payload partition was written. B metadata was restored from
+`op16-updater/super-metadata-before.bin` and A remained active.
+
+Next: compare `CheckSuperPartitionAllocatableSpace` and the snapshot
+required-size calculation with the OPPO updater before another attempt.
