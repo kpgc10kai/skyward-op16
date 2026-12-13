@@ -570,11 +570,6 @@ fn describe(package: &Package) -> String {
 /// must too, or update_engine stops at the missing partition.
 fn target_missing_oppo_partition(current: Slot) -> Result<Option<String>> {
     const OPPO: [&str; 2] = ["my_company", "my_preload"];
-    // OPPO update_engine has a debug hook that skips the non-payload
-    // partition pass. Leave it to that pass when the hook is set.
-    if !prop("sys.oplus.update_engine.skip_partition").unwrap_or_default().is_empty() {
-        return Ok(None);
-    }
     let current_names = skyward_vab::slot_names(current).context("read the running slot's super")?;
     if !OPPO.iter().any(|name| current_names.iter().any(|held| held == name)) {
         return Ok(None);
