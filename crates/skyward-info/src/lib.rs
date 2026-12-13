@@ -18,6 +18,8 @@ const CPU: &str = "/sys/devices/system/cpu";
 const POWER_SUPPLY: &str = "/sys/class/power_supply";
 const SYS_BLOCK: &str = "/sys/class/block";
 const SOC_ID: &str = "/sys/devices/soc0/soc_id";
+const DRM: &str = "/sys/class/drm";
+const SCREEN_SIZE_PROP: &str = "ro.oplus.display.screenSizeInches.primary";
 
 /// What the recovery shows about the device. A source that may legitimately
 /// be absent (no battery driver loaded, build properties missing from the
@@ -172,6 +174,29 @@ fn soc_names(id: &str) -> Option<skyward_config::Names> {
     Some(skyward_config::Names { hans: hans.into(), hant: hant.into(), en: en.into() })
 }
 
+/// The panel's current mode, such as `1272x2772x60cmd`, from the DSI
+/// connector's DRM modes. The first mode is the panel's preferred one.
+fn panel_from_drm() -> Option<(u32, u32)> {
+    let entries = fs::read_dir(DRM).ok()?;
+    for entry in entries.flatten() {
+        if !entry.file_name().to_string_lossy().ends_with("-DSI-1") {
+            continue;
+        }
+        let mode = fs::read_to_string(entry.path().join("modes")).ok()?;
+        let first = mode.lines().next()?.split('x').collect::<Vec<_>>();
+        let width = first.first()?.parse().ok()?;
+        let height = first.get(1)?.parse().ok()?;
+        return Some((width, height));
+    }
+    None
+}
+
+/// The marketed diagonal OPPO writes in the installed system's build
+/// properties, or the configuration where it is absent.
+fn screen_inches(system: &SystemProps, cfg: &DeviceConfig) -> Option<f32> {
+    system.get(SCREEN_SIZE_PROP).and_then(|inches| inches.trim().parse().ok()).or(cfg.display.diagonal)
+}
+
 pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<DeviceInfo> {
     let d = &cfg.display;
     let unlocked = match skyward_block::boot_param("androidboot.vbmeta.device_state")?.as_deref() {
@@ -190,8 +215,8 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         soc: soc(&system, cfg),
         cpu: cpu(Path::new(CPU))?,
         ram_kib: mem_total(&read("/proc/meminfo")?)?,
-        panel: (d.width > 0 && d.height > 0).then_some((d.width, d.height)),
-        screen: d.diagonal,
+        panel: panel_from_drm().or_else(|| (d.width > 0 && d.height > 0).then_some((d.width, d.height))),
+        screen: screen_inches(&system, cfg),
         os_version: system
             .get(&cfg.device.os_version_prop)
             .or_else(|| kept(&cfg.device.os_version_prop))
