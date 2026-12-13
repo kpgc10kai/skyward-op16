@@ -23,11 +23,16 @@ const MODULES: [&str; 2] = ["my_company", "my_preload"];
 /// No data is copied.
 pub fn prepare_modules(target: Slot) -> Result<()> {
     let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
+    prepare_modules_in(Path::new(SUPER), current, target)
+}
+
+/// The same preparation against a super device or a raw image of one.
+pub fn prepare_modules_in(super_dev: &Path, current: Slot, target: Slot) -> Result<()> {
     if target == current {
         bail!("the target slot is the running slot");
     }
-    let before = skyward_lp::read(Path::new(SUPER), target.number()).context("read the target super")?;
-    let source = skyward_lp::read(Path::new(SUPER), current.number()).context("read the running super")?;
+    let before = skyward_lp::read(super_dev, target.number()).context("read the target super")?;
+    let source = skyward_lp::read(super_dev, current.number()).context("read the running super")?;
     let group = before
         .groups
         .iter()
@@ -47,7 +52,7 @@ pub fn prepare_modules(target: Slot) -> Result<()> {
             .with_context(|| format!("add {full}"))?;
     }
     if after != before {
-        skyward_lp::write(Path::new(SUPER), &after, &[target.number()]).context("write the target metadata")?;
+        skyward_lp::write(super_dev, &after, &[target.number()]).context("write the target metadata")?;
     }
     Ok(())
 }
@@ -84,7 +89,11 @@ fn copy_whole(source: &Whole, destination: &Whole) -> Result<()> {
 
 /// The base names a target is missing for the module copy.
 pub fn missing_modules(target: Slot) -> Result<Vec<&'static str>> {
-    let md = skyward_lp::read(Path::new(SUPER), target.number())?;
+    missing_modules_in(Path::new(SUPER), target)
+}
+
+pub fn missing_modules_in(super_dev: &Path, target: Slot) -> Result<Vec<&'static str>> {
+    let md = skyward_lp::read(super_dev, target.number())?;
     Ok(MODULES
         .into_iter()
         .filter(|base| md.partition(&format!("{base}{}", target.suffix())).is_none())

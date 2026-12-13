@@ -77,6 +77,12 @@ enum Cmd {
         apply: bool,
         /// Target slot, a or b; defaults to the slot not running.
         slot: Option<String>,
+        /// A raw super image to inspect instead of the phone's super.
+        #[arg(long = "super")]
+        super_dev: Option<PathBuf>,
+        /// The source slot for a super image; defaults to a.
+        #[arg(long)]
+        from: Option<String>,
     },
     /// List modules in dependency load order from a source directory.
     Modules {
@@ -252,7 +258,7 @@ fn main() -> Result<()> {
         Cmd::Info { config } => info(&config),
         Cmd::Slot => slot(),
         #[cfg(target_os = "android")]
-        Cmd::Cota { apply, slot } => cota(apply, slot.as_deref()),
+        Cmd::Cota { apply, slot, super_dev, from } => cota(apply, slot.as_deref(), super_dev.as_deref(), from.as_deref()),
         Cmd::Modules { source } => modules(&source),
         Cmd::Load { config, names } => {
             let cfg = DeviceConfig::load(&config)?;
@@ -994,22 +1000,46 @@ fn identify(path: &Path) -> Result<()> {
 }
 
 #[cfg(target_os = "android")]
-fn cota(apply: bool, chosen: Option<&str>) -> Result<()> {
-    let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
-    let target = match chosen {
-        None => current.other(),
-        Some("a" | "A") => skyward_vab::Slot::A,
-        Some("b" | "B") => skyward_vab::Slot::B,
-        Some(other) => bail!("unknown slot {other:?}; use a or b"),
+fn parse_slot(name: &str) -> Result<skyward_vab::Slot> {
+    match name {
+        "a" | "A" => Ok(skyward_vab::Slot::A),
+        "b" | "B" => Ok(skyward_vab::Slot::B),
+        other => bail!("unknown slot {other:?}; use a or b"),
+    }
+}
+
+#[cfg(target_os = "android")]
+fn cota(apply: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
+    let (current, target, super_dev) = match image {
+        Some(path) => {
+            let current = match from {
+                Some(name) => parse_slot(name)?,
+                None => skyward_vab::Slot::A,
+            };
+            let target = match chosen {
+                Some(name) => parse_slot(name)?,
+                None => current.other(),
+            };
+            (current, target, path.to_path_buf())
+        }
+        None => {
+            let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
+            let target = match chosen {
+                Some(name) => parse_slot(name)?,
+                None => current.other(),
+            };
+            (current, target, std::path::PathBuf::from("/dev/block/by-name/super"))
+        }
     };
-    let missing = skyward_install::cota::missing_modules(target)?;
+    let missing = skyward_install::cota::missing_modules_in(&super_dev, target)?;
     println!("current {} target {}", current.suffix(), target.suffix());
+    println!("super {}", super_dev.display());
     println!("missing {:?}", missing);
     if apply {
         if missing.is_empty() {
             println!("nothing to prepare");
         } else {
-            skyward_install::cota::prepare_modules(target)?;
+            skyward_install::cota::prepare_modules_in(&super_dev, current, target)?;
             println!("prepared {} for COTA", target.suffix());
         }
     } else {
