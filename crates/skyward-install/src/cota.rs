@@ -17,6 +17,22 @@ use std::path::Path;
 const SUPER: &str = "/dev/block/by-name/super";
 const MODULES: [&str; 2] = ["my_company", "my_preload"];
 
+/// Remove the target's module entries, for a test that starts from the
+/// same missing state the OPPO updater can encounter.
+pub fn forget_modules_in(super_dev: &Path, target: Slot) -> Result<()> {
+    let before = skyward_lp::read(super_dev, target.number())?;
+    let mut after = before.clone();
+    for base in MODULES {
+        let full = format!("{base}{}", target.suffix());
+        after.remove(&full);
+        after.remove(&format!("{full}-cow"));
+    }
+    if after != before {
+        skyward_lp::write(super_dev, &after, &[target.number()]).context("forget the target modules")?;
+    }
+    Ok(())
+}
+
 /// Add `my_company` / `my_preload` to `target` when missing, pointing at
 /// the running slot's extents. The OPPO updater does the same: the module
 /// partitions are read-only and both slots share the same super extents.

@@ -75,6 +75,9 @@ enum Cmd {
         /// Write the target metadata; without it, only report.
         #[arg(long)]
         apply: bool,
+        /// Remove the target module entries first, to test the missing case.
+        #[arg(long)]
+        forget: bool,
         /// Target slot, a or b; defaults to the slot not running.
         slot: Option<String>,
         /// A raw super image to inspect instead of the phone's super.
@@ -258,7 +261,7 @@ fn main() -> Result<()> {
         Cmd::Info { config } => info(&config),
         Cmd::Slot => slot(),
         #[cfg(target_os = "android")]
-        Cmd::Cota { apply, slot, super_dev, from } => cota(apply, slot.as_deref(), super_dev.as_deref(), from.as_deref()),
+        Cmd::Cota { apply, forget, slot, super_dev, from } => cota(apply, forget, slot.as_deref(), super_dev.as_deref(), from.as_deref()),
         Cmd::Modules { source } => modules(&source),
         Cmd::Load { config, names } => {
             let cfg = DeviceConfig::load(&config)?;
@@ -1009,7 +1012,7 @@ fn parse_slot(name: &str) -> Result<skyward_vab::Slot> {
 }
 
 #[cfg(target_os = "android")]
-fn cota(apply: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
+fn cota(apply: bool, forget: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
     let (current, target, super_dev) = match image {
         Some(path) => {
             let current = match from {
@@ -1031,6 +1034,10 @@ fn cota(apply: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from
             (current, target, std::path::PathBuf::from("/dev/block/by-name/super"))
         }
     };
+    if forget {
+        skyward_install::cota::forget_modules_in(&super_dev, target)?;
+        println!("forgot {} modules", target.suffix());
+    }
     let missing = skyward_install::cota::missing_modules_in(&super_dev, target)?;
     println!("current {} target {}", current.suffix(), target.suffix());
     println!("super {}", super_dev.display());
