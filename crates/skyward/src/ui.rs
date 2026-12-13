@@ -1406,6 +1406,10 @@ impl<'a> Pages<'a> {
                 app.report(&format!("{e:#}"), monotonic_ms());
             }
         }
+        // gbl-root-hawi runs only after the port is up: its status reads
+        // block devices and must not hold USB initialization at the door.
+        // It is detected again once the data partition opens, since the
+        // module lives on /data.
         Ok(Pages {
             cfg,
             programs,
@@ -2373,6 +2377,18 @@ impl Pages<'_> {
         Ok(())
     }
 
+    /// Look for gbl-root-hawi once /data is readable; the module and its
+    /// `hawi_ta` live there. One result is kept for the whole run.
+    fn detect_gbl(&mut self) {
+        if self.app.state.gbl_applied.is_some() {
+            return;
+        }
+        let applied = skyward_install::gbl::applied().ok().flatten().unwrap_or(false);
+        let _ = skyward_sys::kmsg(&format!("gbl-root-hawi applied={applied}"));
+        self.app.state.gbl_applied = Some(applied);
+        self.app.refresh();
+    }
+
     /// How opening the data partition, or a user's own files in it, ended.
     fn decrypt_told(&mut self, now: u64) -> Result<()> {
         let Some(ended) = self.decryptor.as_ref().and_then(Decryptor::ended) else { return Ok(()) };
@@ -2384,6 +2400,7 @@ impl Pages<'_> {
                 }
                 self.closed = opening.closed;
                 show_closed(&mut self.app, &self.closed)?;
+                self.detect_gbl();
                 follow_system_zone(&mut self.app, kept_time_zone()?.as_deref(), &self.info)?;
             }
             decrypt::Ended::Opened(Err(why)) => {

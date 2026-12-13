@@ -1,9 +1,9 @@
 # art status — Skyward on OnePlus 16
 
-Branch: `device/art`. Latest image: **actual16**.
+Branch: `device/art`. Latest image: **actual20**.
 
 ```text
-vendor_boot SHA-256  A3593C22C47A73F07FEA340EEFA6BC78A813AF3284F493D18D68641C64BECC93
+vendor_boot SHA-256  275B5F39569B199D79283E237A382FC80A941C01974EC6D05953DDFFEE938E94
 size                 100,663,296 bytes
 ```
 
@@ -54,7 +54,7 @@ actual12, actual13  no USB / touch after boot
 ```
 
 The install path splices a recovery image into the stock vendor_boot on
-this carrier. actual16 flashed the splice into vendor_boot_b and read back the expected hash. VendorKept, the KernelSU init_boot patch, and the gbl-root-hawi hook are implemented but not yet tried with a real OTA.
+this carrier. actual16 flashed the splice into vendor_boot_b and read back the expected hash. VendorKept, the KernelSU init_boot patch, and the gbl-root-hawi hook are implemented. actual20 shows the gbl options after decrypt; a real OTA is still untested.
 
 ## Notes
 
@@ -63,6 +63,7 @@ take a fresh backup before a destructive full-OTA test.
 
 The device was flashed to actual16 as part of the install-splice
 verification.
+
 
 
 
