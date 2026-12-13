@@ -610,10 +610,12 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
         0 => {
             // The OTA wrote stock init_boot; put KernelSU back before the
             // gbl-root-hawi first-stage patch and the reboot.
+            ctx.send(Event::Progress(Stage::PatchingKernelSu));
             crate::ksu::patch_inactive_init_boot(slot.other()).context("patch the inactive init_boot with KernelSU")?;
             // The gbl-root-hawi module patches the inactive slot first; its
             // vendor_boot changes must be in place before Skyward splices
             // its recovery fragment back in.
+            ctx.send(Event::Progress(Stage::PatchingGbl));
             crate::gbl::patch_inactive(ctx.options.gbl_qmcs, ctx.options.gbl_vendor_boot, ctx.options.gbl_init_boot)
                 .context("patch the inactive slot with gbl-root-hawi")?;
             if let Some(kept) = &kept {
@@ -676,6 +678,7 @@ fn reflash(ctx: &Context, kept: &Kept, next: Result<Slot>) {
                 Ok(slots) => slots,
                 Err(e) => return ctx.send(Event::Reflashed(Reflash::Failed(format!("{e:#}")))),
             };
+            ctx.send(Event::Progress(Stage::SplicingVendorBoot));
             let mut told: Option<Instant> = None;
             let written = kept.write(&slots, &mut |done, total| {
                 if done == total || told.is_none_or(|t| t.elapsed() >= PROGRESS_EVERY) {

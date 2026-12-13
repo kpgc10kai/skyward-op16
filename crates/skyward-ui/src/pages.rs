@@ -922,6 +922,9 @@ fn update_stage(l: Lang, stage: Option<&Stage>) -> (String, Option<f32>) {
         }
         Some(Stage::Finishing) => (l.pick(texts::installing::UPDATE_FINISHING).into(), None),
         Some(Stage::Reflashing { done, total }) => (l.pick(texts::installing::REFLASHING).into(), Some(*done as f32 / *total as f32)),
+        Some(Stage::PatchingKernelSu) => ("Patching init_boot with KernelSU".into(), None),
+        Some(Stage::PatchingGbl) => ("Patching the inactive slot with gbl-root-hawi".into(), None),
+        Some(Stage::SplicingVendorBoot) => ("Splicing Skyward recovery into vendor_boot".into(), None),
         Some(
             Stage::Resizing | Stage::Flashing { .. } | Stage::Script { .. } | Stage::Signature { .. } | Stage::Allocating { .. } | Stage::Root { .. } | Stage::Storing,
         )
@@ -3500,6 +3503,9 @@ mod tests {
         assert_eq!(script_stage(l, Some(&Stage::Script { thousandths: 250 }), &said), ("- Flashing boot", Some(0.25)), "past a blank line");
         assert_eq!(script_stage(l, Some(&Stage::Reflashing { done: 1, total: 4 }), &said), ("正在重新刷入 Skyward", Some(0.25)));
         assert_eq!(update_stage(Lang::En, Some(&Stage::Reflashing { done: 3, total: 4 })), ("Flashing Skyward again".to_string(), Some(0.75)));
+        assert_eq!(update_stage(Lang::En, Some(&Stage::PatchingKernelSu)), ("Patching init_boot with KernelSU".to_string(), None));
+        assert_eq!(update_stage(Lang::En, Some(&Stage::PatchingGbl)).0, "Patching the inactive slot with gbl-root-hawi");
+        assert_eq!(update_stage(Lang::En, Some(&Stage::SplicingVendorBoot)).0, "Splicing Skyward recovery into vendor_boot");
         assert_eq!(update_stage(Lang::Hant, Some(&Stage::Writing { done: 1, total: 4 })).0, "第 1 步，共 3 步：寫入新系統 25%");
     }
 

@@ -167,6 +167,13 @@ pub enum Stage {
     /// This recovery is written back into the recovery partitions the
     /// install wrote over, and read back: bytes so far, of all.
     Reflashing { done: u64, total: u64 },
+    /// The inactive slot's init_boot is being patched with KernelSU.
+    PatchingKernelSu,
+    /// The inactive slot is being patched with gbl-root-hawi.
+    PatchingGbl,
+    /// Skyward's recovery fragment is being spliced into the new
+    /// vendor_boot.
+    SplicingVendorBoot,
     /// Room for a system is set aside in the data partition: bytes so far,
     /// of all.
     Allocating { done: u64, total: u64 },
