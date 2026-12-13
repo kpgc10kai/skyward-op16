@@ -1201,8 +1201,14 @@ pub struct App {
 
 impl App {
     pub fn new(start: Screen, w: u32, h: u32, px_per_dp: f32) -> Self {
+        #[allow(unused_mut)]
+        let mut state = State::default();
+        #[cfg(target_os = "android")]
+        {
+            state.gbl_applied = skyward_install::gbl::applied().ok().flatten();
+        }
         App {
-            state: State::default(),
+            state,
             stack: vec![(start, 0.0, Focus::Unset)],
             frame: None,
             spots: None,

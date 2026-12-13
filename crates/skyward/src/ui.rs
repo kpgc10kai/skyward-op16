@@ -1041,9 +1041,9 @@ fn install_options(app: &App) -> Options {
     Options {
         keep: app.state.keep_recovery && app.state.recovery_partitions,
         signed: app.state.check_signature,
-        gbl_qmcs: true,
-        gbl_vendor_boot: false,
-        gbl_init_boot: false,
+        gbl_qmcs: app.state.gbl_qmcs && app.state.gbl_applied == Some(true),
+        gbl_vendor_boot: app.state.gbl_vendor_boot && app.state.gbl_applied == Some(true),
+        gbl_init_boot: app.state.gbl_init_boot && app.state.gbl_applied == Some(true),
     }
 }
 

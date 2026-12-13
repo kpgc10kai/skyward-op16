@@ -840,6 +840,23 @@ pub fn install(cx: &Ctx) -> Frame {
         out.extend(hits(&options.rows, &[Action::Toggle(Switch::KeepRecovery)]));
         y = widgets::footnote(&mut c, t, f, options.bottom, l.pick(texts::install::FLASH_SKYWARD_AGAIN_NOTE));
     }
+    if cx.state.gbl_applied == Some(true) {
+        let rows = [
+            Row::new("Update qmcs (gbl-root-hawi)").trail(Trail::Switch(cx.state.gbl_qmcs)),
+            Row::new("Patch vendor_boot (gbl-root-hawi)").trail(Trail::Switch(cx.state.gbl_vendor_boot)),
+            Row::new("Patch init_boot (gbl-root-hawi)").trail(Trail::Switch(cx.state.gbl_init_boot)),
+        ];
+        let options = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
+        out.extend(hits(
+            &options.rows,
+            &[
+                Action::Toggle(Switch::GblQmcs),
+                Action::Toggle(Switch::GblVendorBoot),
+                Action::Toggle(Switch::GblInitBoot),
+            ],
+        ));
+        y = options.bottom;
+    }
     Frame::new(t, fit(c, t, y), out, l.pick(texts::page::INSTALL), top)
 }
 

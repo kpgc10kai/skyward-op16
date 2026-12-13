@@ -64,6 +64,15 @@ pub struct State {
     /// Skyward goes back into the recovery partitions an install writes
     /// over.
     pub keep_recovery: bool,
+    /// gbl-root-hawi is applied on this phone; None when it is not
+    /// installed.
+    pub gbl_applied: Option<bool>,
+    /// Patch the inactive slot's qmcs with gbl-root-hawi.
+    pub gbl_qmcs: bool,
+    /// Patch the inactive slot's vendor_boot with gbl-root-hawi.
+    pub gbl_vendor_boot: bool,
+    /// Patch the inactive slot's init_boot with gbl-root-hawi.
+    pub gbl_init_boot: bool,
     /// How Skyward went back into the recovery partitions the install
     /// wrote over, where it did.
     pub reflash: Option<Reflash>,
@@ -224,6 +233,10 @@ impl Default for State {
             check_signature: false,
             recovery_partitions: false,
             keep_recovery: true,
+            gbl_applied: None,
+            gbl_qmcs: true,
+            gbl_vendor_boot: false,
+            gbl_init_boot: false,
             reflash: None,
             mounts: Ok(Vec::new()),
             mount_failure: None,
