@@ -53,6 +53,8 @@ Sideload returns to ADB             OK (actual25)
 3. keep/restore across a real OTA
 4. gbl vendor_boot / init_boot optional patches across a real OTA
 5. fresh backup of actual23 before destructive tests
+6. startup improvement: try data with an empty credential automatically;
+   fall back to the Decrypt/PIN page
 ```
 
 `sideload` uses the existing installer path but has not been run end to end
@@ -64,5 +66,6 @@ The newest backup is `20261213-074448` (actual15). actual23 is flashed now;
 take a fresh backup before a destructive full-OTA test.
 
 No release is being prepared from this status.
+
 
 
