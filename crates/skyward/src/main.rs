@@ -1,6 +1,4 @@
-use anyhow::{anyhow, Context, Result};
-#[cfg(target_os = "android")]
-use anyhow::bail;
+use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 use skyward_config::{ramdisk, DeviceConfig};
 #[cfg(target_os = "android")]
@@ -70,7 +68,6 @@ enum Cmd {
     Slot,
     /// Add the OPPO module partitions to the inactive slot. Without
     /// `--apply`, only say what is missing.
-    #[cfg(target_os = "android")]
     Cota {
         /// Write the target metadata; without it, only report.
         #[arg(long)]
@@ -260,7 +257,6 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Info { config } => info(&config),
         Cmd::Slot => slot(),
-        #[cfg(target_os = "android")]
         Cmd::Cota { apply, forget, slot, super_dev, from } => cota(apply, forget, slot.as_deref(), super_dev.as_deref(), from.as_deref()),
         Cmd::Modules { source } => modules(&source),
         Cmd::Load { config, names } => {
@@ -1002,7 +998,6 @@ fn identify(path: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "android")]
 fn parse_slot(name: &str) -> Result<skyward_vab::Slot> {
     match name {
         "a" | "A" => Ok(skyward_vab::Slot::A),
@@ -1011,7 +1006,6 @@ fn parse_slot(name: &str) -> Result<skyward_vab::Slot> {
     }
 }
 
-#[cfg(target_os = "android")]
 fn cota(apply: bool, forget: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
     let (current, target, super_dev) = match image {
         Some(path) => {

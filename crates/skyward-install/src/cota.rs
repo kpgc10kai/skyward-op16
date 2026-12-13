@@ -52,8 +52,8 @@ pub fn prepare_modules_in(super_dev: &Path, current: Slot, target: Slot) -> Resu
     let group = before
         .groups
         .iter()
-        .position(|g| g.name.starts_with("qti_dynamic_partitions"))
-        .context("the target super has no dynamic partition group")?;
+        .position(|g| g.name == format!("qti_dynamic_partitions{}", target.suffix()))
+        .with_context(|| format!("the target super has no {}{} group", "qti_dynamic_partitions", target.suffix()))?;
     let mut after = before.clone();
     for base in MODULES {
         let full = format!("{base}{}", target.suffix());
