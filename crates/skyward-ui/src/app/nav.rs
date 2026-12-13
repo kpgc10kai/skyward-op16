@@ -321,6 +321,7 @@ impl App {
                 self.state.skyward_check = SkywardCheck::Asking;
                 vec![Effect::CheckSkyward]
             }
+            Screen::Wlan if self.state.wlan.as_ref().is_some_and(|w| w.power == Power::Off) => vec![Effect::PrepareWlan],
             Screen::Wlan if self.state.wlan.as_ref().is_some_and(|w| w.power == Power::On) => vec![Effect::ScanWlan],
             _ => Vec::new(),
         }

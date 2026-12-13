@@ -60,6 +60,8 @@ const RETRY: Duration = Duration::from_secs(10);
 
 /// What the screen asks of the WLAN.
 pub enum Command {
+    /// Load the driver and firmware before the screen asks for power.
+    Prepare,
     On,
     Off,
     Scan,
@@ -246,6 +248,7 @@ impl Station {
 
     fn command(&mut self, c: Command) {
         match c {
+            Command::Prepare => self.prepare(),
             Command::On => self.on(),
             Command::Off => self.off(),
             Command::Scan => {
@@ -275,6 +278,17 @@ impl Station {
                 }
                 self.state.joined = None;
             }
+        }
+    }
+
+    /// Load the driver before the screen turns the WLAN on. A failure is
+    /// not a powered state: turning it on later reports it properly.
+    fn prepare(&mut self) {
+        if self.running.is_some() {
+            return;
+        }
+        if let Err(e) = load_driver(&self.cfg, &self.modules) {
+            let _ = skyward_sys::kmsg(&format!("the WLAN could not be prepared: {e:#}"));
         }
     }
 
@@ -622,26 +636,34 @@ impl Station {
     }
 }
 
+/// Load the driver and firmware without bringing the interface up, so
+/// opening the page hides most of the first turn-on latency.
+fn load_driver(cfg: &Config, modules: &[PathBuf]) -> Result<()> {
+    let net = Path::new("/sys/class/net").join(&cfg.interface);
+    if net.exists() {
+        return Ok(());
+    }
+    for file in &cfg.firmware {
+        place(file)?;
+    }
+    for path in skyward_modules::load(modules, &cfg.modules)? {
+        skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
+    }
+    for w in &cfg.writes {
+        fs::write(&w.path, &w.value).with_context(|| format!("write {} to {}", w.value, w.path))?;
+    }
+    let until = Instant::now() + INTERFACE_WAIT;
+    while !net.exists() {
+        ensure!(Instant::now() < until, "the driver made no {} in {} seconds", cfg.interface, INTERFACE_WAIT.as_secs());
+        thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
 /// Load the driver where its interface is not there yet, and bring the
 /// interface up.
 fn bring_up(cfg: &Config, modules: &[PathBuf]) -> Result<()> {
-    let net = Path::new("/sys/class/net").join(&cfg.interface);
-    if !net.exists() {
-        for file in &cfg.firmware {
-            place(file)?;
-        }
-        for path in skyward_modules::load(modules, &cfg.modules)? {
-            skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
-        }
-        for w in &cfg.writes {
-            fs::write(&w.path, &w.value).with_context(|| format!("write {} to {}", w.value, w.path))?;
-        }
-        let until = Instant::now() + INTERFACE_WAIT;
-        while !net.exists() {
-            ensure!(Instant::now() < until, "the driver made no {} in {} seconds", cfg.interface, INTERFACE_WAIT.as_secs());
-            thread::sleep(Duration::from_millis(100));
-        }
-    }
+    load_driver(cfg, modules)?;
     iface::set_up(&cfg.interface, true)
 }
 
