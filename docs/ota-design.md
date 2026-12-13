@@ -261,3 +261,27 @@ extents equal to my_company_a / my_preload_a
 ```
 
 No device block device was written during this rehearsal.
+
+### Five file-backed rehearsal passes (2026-12-13)
+
+```text
+1. zero-size B placeholders
+   missing ["my_company","my_preload"] -> apply -> missing []
+   correct B group and A extents
+
+2. apply twice
+   metadata hash unchanged
+
+3. forget all -> apply
+   both modules restored in B group
+
+4. forget my_company only -> apply
+   missing ["my_company"]; my_preload untouched
+
+5. source A missing, target B missing
+   apply fails "the running super holds no my_company_a"
+   target metadata hash unchanged
+```
+
+The first pass caught the zero-size placeholder bug; pass 1 also
+confirmed the target group fix.
