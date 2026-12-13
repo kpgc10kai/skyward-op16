@@ -5,67 +5,46 @@
 //! fragment into vendor_boot.
 
 use anyhow::{bail, Context, Result};
-use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 const MODULE: &str = "/data/adb/modules/gbl_root_hawi";
 const SCRIPT: &str = "/data/adb/modules/gbl_root_hawi/bin/bl_flasher.sh";
+const TA: &str = "/data/adb/modules/gbl_root_hawi/bin/hawi_ta";
 
 /// Whether the module directory exists.
 pub fn installed() -> bool {
     Path::new(MODULE).exists()
 }
 
-/// Whether the module reports itself as applied, from its `status` command.
+/// Whether the active slot's UefiSecApp carries the module's `bds` entry.
+/// This is stronger than the module's own INSTALLED flag, which also
+/// requires the qmcs menu and therefore reports false when qmcs is stock.
 /// None when the module is not installed.
 pub fn applied() -> Result<Option<bool>> {
     if !installed() {
         return Ok(None);
     }
-    if !Path::new(SCRIPT).exists() {
+    if !Path::new(TA).exists() {
         return Ok(Some(false));
     }
-    // hawi_is_installed looks at /mnt/vendor/persist/efisp and
-    // /mnt/vendor/qmcs/EFI/Boot. The recovery does not mount qmcs by
-    // default, so without this the status says INSTALLED=0 even when the
-    // module is applied.
-    let mounted = mount_qmcs()?;
-    let output = Command::new("/system/bin/sh")
-        .arg(SCRIPT)
-        .arg("status")
-        .output()
-        .with_context(|| format!("run {SCRIPT} status"))?;
-    if mounted {
-        let _ = Command::new("/system/bin/umount").arg("/mnt/vendor/qmcs").status();
+    for slot in ["a", "b"] {
+        let device = format!("/dev/block/by-name/uefisecapp_{slot}");
+        let output = Command::new(TA).args(["--menu-path", &device]).output();
+        let Ok(output) = output else {
+            continue;
+        };
+        if output.status.success() && is_applied_menu(&String::from_utf8_lossy(&output.stdout)) {
+            return Ok(Some(true));
+        }
     }
-    if !output.status.success() {
-        return Ok(Some(false));
-    }
-    Ok(Some(parse_installed(&String::from_utf8_lossy(&output.stdout)).unwrap_or(false)))
+    Ok(Some(false))
 }
 
-fn mount_qmcs() -> Result<bool> {
-    let path = Path::new("/mnt/vendor/qmcs");
-    fs::create_dir_all(path).with_context(|| format!("create {}", path.display()))?;
-    let mounts = fs::read_to_string("/proc/mounts").context("read /proc/mounts")?;
-    if mounts.lines().any(|line| line.split_whitespace().nth(1) == Some("/mnt/vendor/qmcs")) {
-        return Ok(false);
-    }
-    let status = Command::new("/system/bin/mount")
-        .args(["-o", "ro", "/dev/block/by-name/qmcs", "/mnt/vendor/qmcs"])
-        .status()
-        .context("mount qmcs read-only")?;
-    Ok(status.success())
+fn is_applied_menu(menu: &str) -> bool {
+    matches!(menu.trim(), "bds")
 }
 
-fn parse_installed(status: &str) -> Option<bool> {
-    status
-        .split('|')
-        .find_map(|field| field.strip_prefix("INSTALLED="))
-        .and_then(|value| value.trim().parse::<u8>().ok())
-        .map(|value| value == 1)
-}
 
 
 /// Patch the inactive slot with gbl-root-hawi, if the module is installed.
@@ -109,13 +88,15 @@ pub fn patch_inactive(qmcs: bool, vendor_boot: bool, init_boot: bool) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use super::parse_installed;
+    use super::is_applied_menu;
 
     #[test]
-    fn status_reports_whether_it_is_applied() {
-        assert_eq!(parse_installed("CURRENT_SLOT=_b|STATE=idle|INSTALLED=1\n"), Some(true));
-        assert_eq!(parse_installed("CURRENT_SLOT=_b|STATE=idle|INSTALLED=0\n"), Some(false));
-        assert_eq!(parse_installed("CURRENT_SLOT=_b|STATE=idle\n"), None);
+    fn the_uefisecapp_menu_tells_whether_the_patch_is_applied() {
+        assert!(is_applied_menu("bds\n"));
+        assert!(!is_applied_menu("none\n"));
+        assert!(!is_applied_menu("legacy\n"));
+        assert!(!is_applied_menu(""));
     }
 }
+
 

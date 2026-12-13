@@ -31,8 +31,9 @@ current slot before the update. After update_engine finishes, the installer:
 2. runs gbl-root-hawi's inactive-slot patch, if the module is installed
    - UefiSecApp is always patched by the module
    - qmcs is on by default
-   - the module options are shown only when `bl_flasher.sh status` says
-     INSTALLED=1; the check is in `gbl::applied()`
+   - the module options are shown only when the active `uefisecapp`
+     reports the module's `bds` entry via `hawi_ta --menu-path`;
+     the check is `gbl::applied()`
    - vendor_boot and init_boot are optional
 3. reads the new vendor_boot of the OTA slot
 4. splices the held Skyward fragment into it
@@ -125,4 +126,5 @@ The existing backup already stores the whole `vendor_boot.img.000`.
 ```
 
 No device write is part of this design step.
+
 
