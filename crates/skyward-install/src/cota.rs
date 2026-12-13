@@ -15,33 +15,31 @@ use std::io;
 use std::path::Path;
 
 const SUPER: &str = "/dev/block/by-name/super";
-const MODULES: [&str; 2] = ["my_company", "my_preload"];
+/// The module sizes in PYB110's `super_def.10010111.json`. The target slot
+/// in that layout has no sizes of its own; these are the A-slot sizes the
+/// OPPO package gives.
+const MODULES: [(&str, u64); 2] = [("my_company", 335_872), ("my_preload", 2_488_041_472)];
 
 /// Add empty `my_company` / `my_preload` partitions to `target`, using the
-/// running slot's sizes. Nothing is copied: the target system's COTA
-/// mounts the module contents at boot.
+/// sizes from PYB110's `super_def`. Nothing is copied: the target system's
+/// COTA mounts the module contents at boot.
 pub fn prepare_modules(target: Slot) -> Result<()> {
     let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
     if target == current {
         bail!("the target slot is the running slot");
     }
     let before = skyward_lp::read(Path::new(SUPER), target.number()).context("read the target super")?;
-    let source = skyward_lp::read(Path::new(SUPER), current.number()).context("read the running super")?;
     let group = before
         .groups
         .iter()
         .position(|g| g.name.starts_with("qti_dynamic_partitions"))
         .context("the target super has no dynamic partition group")?;
     let mut after = before.clone();
-    for base in MODULES {
+    for (base, bytes) in MODULES {
         let full = format!("{base}{}", target.suffix());
-        let source_full = format!("{base}{}", current.suffix());
-        let source_partition = source
-            .partition(&source_full)
-            .with_context(|| format!("the running super holds no {source_full}"))?;
         after.remove(&full);
         after.remove(&format!("{full}-cow"));
-        after.add(&full, group, source_partition.bytes(), 0).with_context(|| format!("add {full}"))?;
+        after.add(&full, group, bytes, 0).with_context(|| format!("add {full}"))?;
     }
     skyward_lp::write(Path::new(SUPER), &after, &[target.number()]).context("write the target metadata")?;
     Ok(())
@@ -50,7 +48,7 @@ pub fn prepare_modules(target: Slot) -> Result<()> {
 /// Copy the module data from the running slot into an already prepared
 /// target. Only for systems without COTA.
 pub fn copy_modules(current: Slot, target: Slot) -> Result<()> {
-    for base in MODULES {
+    for (base, _) in MODULES {
         let source = skyward_vab::map_whole(current, base, &format!("skyward-cota-src-{base}"), true)
             .with_context(|| format!("map the running {base}"))?;
         let destination = skyward_vab::map_whole(target, base, &format!("skyward-cota-dst-{base}"), false)
@@ -82,6 +80,7 @@ pub fn missing_modules(target: Slot) -> Result<Vec<&'static str>> {
     let md = skyward_lp::read(Path::new(SUPER), target.number())?;
     Ok(MODULES
         .into_iter()
-        .filter(|base| md.partition(&format!("{base}{}", target.suffix())).is_none())
+        .filter(|(base, _)| md.partition(&format!("{base}{}", target.suffix())).is_none())
+        .map(|(base, _)| base)
         .collect())
 }
