@@ -852,6 +852,7 @@ pub fn refusal(l: Lang, r: &Refusal, codename: &str, source: Source, zone: &Time
         (Refusal::MissingPartition(name), _) => {
             format!("This OTA needs {name}, which the inactive slot's super metadata does not list.")
         }
+        (Refusal::OtaDisabled, _) => "Full OTA from Skyward is not enabled in this build yet.".into(),
         (Refusal::Battery { level, charging }, _) => refused::battery(l, level, skyward_install::least_charge(*charging)),
         (Refusal::Pending(state), _) => refused::pending(l, snapshot(l, state)),
         (Refusal::OldHost, _) => said(refused::OLD_HOST),

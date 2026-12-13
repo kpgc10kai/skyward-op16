@@ -570,6 +570,11 @@ fn describe(package: &Package) -> String {
 /// must too, or update_engine stops at the missing partition.
 fn target_missing_oppo_partition(current: Slot) -> Result<Option<String>> {
     const OPPO: [&str; 2] = ["my_company", "my_preload"];
+    // OPPO update_engine has a debug hook that skips the non-payload
+    // partition pass. Leave it to that pass when the hook is set.
+    if !prop("sys.oplus.update_engine.skip_partition").unwrap_or_default().is_empty() {
+        return Ok(None);
+    }
     let current_names = skyward_vab::slot_names(current).context("read the running slot's super")?;
     if !OPPO.iter().any(|name| current_names.iter().any(|held| held == name)) {
         return Ok(None);
@@ -583,6 +588,12 @@ fn target_missing_oppo_partition(current: Slot) -> Result<Option<String>> {
 
 fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Result<Done> {
     let slot = skyward_vab::current_slot()?.context("not an A/B phone")?;
+    // Full OTA is held back until the inactive-slot preparation and the
+    // OPPO postinstall path are validated. A test build can set this
+    // property to exercise the old path.
+    if prop("skyward.ota.allow").as_deref() != Some("1") {
+        return Ok(Done::Decided(Outcome::Refused(Refusal::OtaDisabled)));
+    }
     if let Err(refusal) = package::check(update, &phone(slot)?) {
         return Ok(Done::Decided(Outcome::Refused(refusal)));
     }

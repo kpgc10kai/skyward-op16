@@ -240,6 +240,8 @@ pub enum Refusal {
     /// The inactive slot is missing an OPPO partition that the OTA does
     /// not carry and update_engine expects to find.
     MissingPartition(String),
+    /// Full OTA from Skyward is not enabled in this build yet.
+    OtaDisabled,
     /// Too little charge to install safely: the level, and whether a
     /// charger is in.
     Battery { level: u8, charging: bool },
