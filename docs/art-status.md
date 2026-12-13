@@ -1,9 +1,9 @@
 # art status — Skyward on OnePlus 16
 
-Branch: `device/art`. Latest image: **actual20**.
+Branch: `device/art`. Latest image: **actual23**.
 
 ```text
-vendor_boot SHA-256  275B5F39569B199D79283E237A382FC80A941C01974EC6D05953DDFFEE938E94
+vendor_boot SHA-256  3FCAA219647458F7FE03B2C0265DD0F4CFBD7CB28962417E4AD1D112D4F0B027
 size                 100,663,296 bytes
 ```
 
@@ -17,10 +17,13 @@ Backup                            OK
 Restore (boot partitions)         OK
 Reboot -> System                  OK
 MTP read / write                  OK
+MTP on at boot keeps ADB          OK (actual18+)
 Install boot image                OK
 Install init_boot (auto target)   OK
 init_boot A and B KSU             OK
 Install vendor_boot splice        OK
+gbl-root-hawi detection           OK (uefisecapp bds)
+gbl options after decrypt         OK (fold/expand, actual23)
 ```
 
 ## Fixes in this branch
@@ -29,41 +32,33 @@ Install vendor_boot splice        OK
 - vendor_boot v4 parser/writer and recovery-fragment splice
 - recovery / vendor_boot carriers in the device config
 - art device profile
-- OPPO // comments in init scripts
+- OPPO // init comments
 - NXP weaver (.nxp)
 - bootstrap linker for fsck.f2fs
 - OPPO Phoenix 300-second reboot timer stopped
-- MTP binds mtp,adb directly from adb and removes the old f1/f2 links
+- MTP binds mtp,adb directly from adb; the startup path does too
+- VendorKept re-splices the recovery fragment after an OTA
+- KernelSU patches the inactive init_boot after an OTA
+- gbl-root-hawi is called before the vendor_boot splice
+- gbl UI appears only when uefisecapp carries its bds entry
 ```
 
-## Known regressions
+## Remaining validation
 
 ```text
-actual12, actual13  no USB / touch after boot
-  - caused by the MTP setting being on while the MTP rule was broken
-  - actual14 fixed the rule; actual15 also binds directly from adb
+1. ADB sideload end to end
+2. full OTA end to end
+3. keep/restore across a real OTA
+4. gbl vendor_boot / init_boot optional patches across a real OTA
+5. fresh backup of actual23 before destructive tests
 ```
 
-## Not done
-
-```text
-- full OTA ZIP install
-- device test of vendor_boot keep across an OTA
-
-- MTP host-side edge cases
-```
-
-The install path splices a recovery image into the stock vendor_boot on
-this carrier. actual16 flashed the splice into vendor_boot_b and read back the expected hash. VendorKept, the KernelSU init_boot patch, and the gbl-root-hawi hook are implemented. actual20 shows the gbl options after decrypt; a real OTA is still untested.
+`sideload` uses the existing installer path but has not been run end to end
+on actual23.
 
 ## Notes
 
-The newest backup is `20261213-074448` (actual15). actual16 is now flashed;
+The newest backup is `20261213-074448` (actual15). actual23 is flashed now;
 take a fresh backup before a destructive full-OTA test.
 
-The device was flashed to actual16 as part of the install-splice
-verification.
-
-
-
-
+No release is being prepared from this status.

@@ -48,7 +48,23 @@ vendor_boot image  refused: raw write not supported on this carrier
 ## Still untested
 
 ```text
+- ADB sideload end to end
 - a different boot image (hash change)
 - Magisk module ZIP
 - full OTA ZIP
 ```
+
+## Sideload plan
+
+`Install -> Install from a computer` starts the existing sideload service.
+The test should send one small, verified package first:
+
+```sh
+adb devices                 # the phone should show "sideload"
+adb sideload test-package.zip
+```
+
+Check that Skyward receives the package, finishes the install or refuses it
+cleanly, and returns to the install page. No partition write is needed for
+the first pass; a small signed test zip is enough to exercise the path.
+

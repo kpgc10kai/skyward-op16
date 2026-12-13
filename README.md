@@ -4,16 +4,18 @@
 
 <p align="center">
   <img alt="OnePlus 16" src="https://img.shields.io/badge/device-OnePlus%2016%20(art%20%2F%20PYB110)-1f6feb?style=for-the-badge">
-  <img alt="actual15" src="https://img.shields.io/badge/status-actual15-2ea043?style=for-the-badge">
+  <img alt="actual23" src="https://img.shields.io/badge/status-actual23-2ea043?style=for-the-badge">
 </p>
 
 ## OnePlus 16 (art / PYB110) port
 
 This fork adds the `vendor_boot` recovery carrier, a device profile, and the
-OPlus/KeyMint/MTP fixes needed by art. The current test image is **actual15**:
-UI, touch, ADB, decrypt 3/3, backup/restore, MTP and individual-image install
-are verified. Remaining work is full OTA install and the `vendor_boot` install
-splice. See [docs/art-status.md](docs/art-status.md) for the full status.
+OPlus/KeyMint/MTP fixes needed by art. The current test image is **actual23**:
+UI, touch, ADB, decrypt 3/3, backup/restore, MTP, individual-image install,
+the `vendor_boot` install splice and the gbl-root-hawi options are verified.
+Remaining work is ADB sideload end to end, full OTA install and keep/restore
+across a real OTA. See [docs/art-status.md](docs/art-status.md) for the full
+status.
 
 ---
 
