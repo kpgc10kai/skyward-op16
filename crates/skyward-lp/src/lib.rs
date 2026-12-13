@@ -258,6 +258,16 @@ impl Metadata {
         Ok(())
     }
 
+    /// Add a partition that points at the same extents as another slot's
+    /// partition, as OPPO's updater does for the read-only module
+    /// partitions that the payload does not carry.
+    pub fn add_shared(&mut self, name: &str, group: usize, extents: Vec<Extent>, attributes: u32) -> Result<()> {
+        ensure!(self.partition(name).is_none(), "super already holds {name}");
+        ensure!(group < self.groups.len(), "super has no group {group}");
+        self.partitions.push(Partition { name: name.to_string(), attributes, group, extents });
+        Ok(())
+    }
+
     /// Take partition `name` out of the metadata, leaving its extents free.
     pub fn remove(&mut self, name: &str) -> Option<Partition> {
         let at = self.partitions.iter().position(|p| p.name == name)?;

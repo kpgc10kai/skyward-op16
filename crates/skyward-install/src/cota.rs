@@ -17,10 +17,10 @@ use std::path::Path;
 const SUPER: &str = "/dev/block/by-name/super";
 const MODULES: [&str; 2] = ["my_company", "my_preload"];
 
-/// Add `my_company` / `my_preload` to `target` when missing, using the
-/// running slot's sizes, then copy the running slot's data into them. The
-/// measurements from the OPPO updater show the target's my_preload is
-/// byte-for-byte the running slot's, not an empty placeholder.
+/// Add `my_company` / `my_preload` to `target` when missing, pointing at
+/// the running slot's extents. The OPPO updater does the same: the module
+/// partitions are read-only and both slots share the same super extents.
+/// No data is copied.
 pub fn prepare_modules(target: Slot) -> Result<()> {
     let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
     if target == current {
@@ -42,14 +42,12 @@ pub fn prepare_modules(target: Slot) -> Result<()> {
         let source_full = format!("{base}{}", current.suffix());
         let source_partition = source.partition(&source_full).with_context(|| format!("the running super holds no {source_full}"))?;
         after.remove(&format!("{full}-cow"));
-        after.add(&full, group, source_partition.bytes(), 0).with_context(|| format!("add {full}"))?;
+        after
+            .add_shared(&full, group, source_partition.extents.clone(), source_partition.attributes)
+            .with_context(|| format!("add {full}"))?;
     }
     if after != before {
         skyward_lp::write(Path::new(SUPER), &after, &[target.number()]).context("write the target metadata")?;
-    }
-    if let Err(e) = copy_modules(current, target) {
-        let _ = skyward_lp::write(Path::new(SUPER), &before, &[target.number()]);
-        return Err(e);
     }
     Ok(())
 }

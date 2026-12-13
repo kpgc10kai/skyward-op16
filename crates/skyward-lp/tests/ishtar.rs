@@ -290,3 +290,18 @@ fn a_partition_added_takes_free_room_and_can_be_removed() {
     assert_eq!(removed.name, "my_company_b");
     assert_eq!(md, before, "removing frees what adding took");
 }
+
+#[test]
+fn a_shared_partition_points_at_the_same_extents() {
+    let mut md = read(fixture(), 1).unwrap();
+    let before = md.clone();
+    let group = md.groups.iter().position(|g| g.name.starts_with("qti_dynamic")).unwrap();
+    let source = md.partition("system_b").unwrap().clone();
+    md.add_shared("system_shared", group, source.extents.clone(), source.attributes).unwrap();
+    let added = md.partition("system_shared").unwrap();
+    assert_eq!(added.extents, source.extents);
+    assert_eq!(added.bytes(), source.bytes());
+    md.remove("system_shared");
+    assert_eq!(md, before);
+}
+
