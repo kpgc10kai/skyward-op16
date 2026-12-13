@@ -33,6 +33,19 @@ pub fn forget_modules_in(super_dev: &Path, target: Slot) -> Result<()> {
     Ok(())
 }
 
+/// Remove one named target module entry.
+pub fn forget_module_in(super_dev: &Path, target: Slot, base: &str) -> Result<()> {
+    let before = skyward_lp::read(super_dev, target.number())?;
+    let mut after = before.clone();
+    let full = format!("{base}{}", target.suffix());
+    after.remove(&full);
+    after.remove(&format!("{full}-cow"));
+    if after != before {
+        skyward_lp::write(super_dev, &after, &[target.number()]).context("forget the target module")?;
+    }
+    Ok(())
+}
+
 /// Add `my_company` / `my_preload` to `target` when missing, pointing at
 /// the running slot's extents. The OPPO updater does the same: the module
 /// partitions are read-only and both slots share the same super extents.

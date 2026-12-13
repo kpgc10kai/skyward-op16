@@ -75,6 +75,9 @@ enum Cmd {
         /// Remove the target module entries first, to test the missing case.
         #[arg(long)]
         forget: bool,
+        /// Remove only this target module, to test a partial missing case.
+        #[arg(long)]
+        forget_module: Option<String>,
         /// Target slot, a or b; defaults to the slot not running.
         slot: Option<String>,
         /// A raw super image to inspect instead of the phone's super.
@@ -257,7 +260,9 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Info { config } => info(&config),
         Cmd::Slot => slot(),
-        Cmd::Cota { apply, forget, slot, super_dev, from } => cota(apply, forget, slot.as_deref(), super_dev.as_deref(), from.as_deref()),
+        Cmd::Cota { apply, forget, forget_module, slot, super_dev, from } => {
+            cota(apply, forget, forget_module.as_deref(), slot.as_deref(), super_dev.as_deref(), from.as_deref())
+        }
         Cmd::Modules { source } => modules(&source),
         Cmd::Load { config, names } => {
             let cfg = DeviceConfig::load(&config)?;
@@ -1006,7 +1011,7 @@ fn parse_slot(name: &str) -> Result<skyward_vab::Slot> {
     }
 }
 
-fn cota(apply: bool, forget: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
+fn cota(apply: bool, forget: bool, forget_module: Option<&str>, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
     let (current, target, super_dev) = match image {
         Some(path) => {
             let current = match from {
@@ -1031,6 +1036,10 @@ fn cota(apply: bool, forget: bool, chosen: Option<&str>, image: Option<&std::pat
     if forget {
         skyward_install::cota::forget_modules_in(&super_dev, target)?;
         println!("forgot {} modules", target.suffix());
+    }
+    if let Some(base) = forget_module {
+        skyward_install::cota::forget_module_in(&super_dev, target, base)?;
+        println!("forgot {base}{}", target.suffix());
     }
     let missing = skyward_install::cota::missing_modules_in(&super_dev, target)?;
     println!("current {} target {}", current.suffix(), target.suffix());
