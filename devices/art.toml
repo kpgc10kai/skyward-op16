@@ -13,7 +13,7 @@ aliases = ["OP64E1L1", "PYB110"]
 brand = "OnePlus"
 model = "OnePlus 16 (PYB110)"
 ab = true
-soc = { hans = "第五代骁龙®8至尊版移动平台", hant = "Snapdragon® 8 Elite Gen 5 行動平台", en = "Snapdragon 8 Elite Gen 5 Mobile Platform" }
+soc = { hans = "第六代骁龙®8至尊版移动平台", hant = "Snapdragon® 8 Elite Extreme Gen 6 行動平台", en = "Snapdragon 8 Elite Extreme Gen 6 Mobile Platform" }
 os_version_prop = "ro.build.version.incremental"
 
 [display]
