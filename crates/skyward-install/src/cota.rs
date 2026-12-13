@@ -1,10 +1,12 @@
-//! COTA's job for the module partitions: OPPO OTAs do not carry
-//! `my_company` or `my_preload`, and update_engine expects them in the
-//! inactive slot. This copies the running slot's modules into the inactive
-//! slot as plain logical partitions, before an OTA.
+//! COTA's module half: OPPO OTAs do not carry `my_company` or
+//! `my_preload`, and update_engine expects their base partitions in the
+//! inactive slot. This adds empty logical partitions with the running
+//! slot's sizes.
 //!
-//! This is only the module half of COTA. It does not create or merge the
-//! system partitions' COW snapshots; update_engine owns those.
+//! The contents are not copied. At the target slot's boot, OPPO's
+//! `cotad` mounts the module image from the current/backup slot
+//! (`find target img in backup slot`). The copy helper is kept only for a
+//! system that has no COTA service.
 
 use anyhow::{bail, Context, Result};
 use skyward_vab::{Slot, Whole};
@@ -15,8 +17,9 @@ use std::path::Path;
 const SUPER: &str = "/dev/block/by-name/super";
 const MODULES: [&str; 2] = ["my_company", "my_preload"];
 
-/// Copy the running slot's module partitions into `target`, adding them to
-/// the target's metadata when they are not there yet.
+/// Add empty `my_company` / `my_preload` partitions to `target`, using the
+/// running slot's sizes. Nothing is copied: the target system's COTA
+/// mounts the module contents at boot.
 pub fn prepare_modules(target: Slot) -> Result<()> {
     let current = skyward_vab::current_slot()?.context("not an A/B phone")?;
     if target == current {
@@ -40,18 +43,13 @@ pub fn prepare_modules(target: Slot) -> Result<()> {
         after.remove(&format!("{full}-cow"));
         after.add(&full, group, source_partition.bytes(), 0).with_context(|| format!("add {full}"))?;
     }
-    if let Err(e) = skyward_lp::write(Path::new(SUPER), &after, &[target.number()]) {
-        return Err(e).context("write the target metadata");
-    }
-    let copied = copy_modules(current, target);
-    if let Err(e) = copied {
-        let _ = skyward_lp::write(Path::new(SUPER), &before, &[target.number()]);
-        return Err(e);
-    }
+    skyward_lp::write(Path::new(SUPER), &after, &[target.number()]).context("write the target metadata")?;
     Ok(())
 }
 
-fn copy_modules(current: Slot, target: Slot) -> Result<()> {
+/// Copy the module data from the running slot into an already prepared
+/// target. Only for systems without COTA.
+pub fn copy_modules(current: Slot, target: Slot) -> Result<()> {
     for base in MODULES {
         let source = skyward_vab::map_whole(current, base, &format!("skyward-cota-src-{base}"), true)
             .with_context(|| format!("map the running {base}"))?;
