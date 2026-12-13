@@ -600,6 +600,11 @@ mod tests {
         assert!(offered(&mut app, Switch::GblQmcs));
         assert!(app.state.gbl_qmcs, "qmcs is on by default");
         assert!(!app.state.gbl_vendor_boot && !app.state.gbl_init_boot);
+        tap(&mut app, &f, &i, Action::Toggle(Switch::GblExpanded));
+        assert!(!app.state.gbl_expanded);
+        assert!(!offered(&mut app, Switch::GblQmcs), "folded options are not offered");
+        tap(&mut app, &f, &i, Action::Toggle(Switch::GblExpanded));
+        assert!(app.state.gbl_expanded);
         tap(&mut app, &f, &i, Action::Toggle(Switch::GblVendorBoot));
         assert!(app.state.gbl_vendor_boot);
         tap(&mut app, &f, &i, Action::Toggle(Switch::GblInitBoot));

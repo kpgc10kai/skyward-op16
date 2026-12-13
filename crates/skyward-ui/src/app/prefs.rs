@@ -32,6 +32,8 @@ pub enum Switch {
     GblQmcs,
     GblVendorBoot,
     GblInitBoot,
+    /// Open or fold the gbl-root-hawi options.
+    GblExpanded,
     Wlan,
     /// Show the password typed rather than a dot for each character.
     ShowPassword,
