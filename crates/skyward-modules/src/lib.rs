@@ -15,6 +15,9 @@ pub fn source_dir(source: &str) -> Result<PathBuf> {
         "vendor_dlkm" => "/vendor_dlkm/lib/modules",
         "vendor" => "/vendor/lib/modules",
         "system_dlkm" => "/system_dlkm/flatten/lib/modules",
+        // The installed system keeps the modules the recovery ramdisk does
+        // not carry, such as rfkill.ko, here.
+        "system" => "/mnt/system/system/lib/modules",
         _ => bail!("unknown module source {source:?}"),
     }))
 }
@@ -33,8 +36,11 @@ pub fn load(dirs: &[PathBuf], names: &[String]) -> Result<Vec<PathBuf>> {
             .ok_or_else(|| anyhow!("{file} is in none of {dirs:?}"))?;
         let graph = parse_dep(dir)?;
         for m in graph.load_order(std::slice::from_ref(&file)) {
-            let path = graph
-                .resolve_path(&m)
+            let path = dirs
+                .iter()
+                .map(|d| d.join(&m))
+                .find(|p| p.is_file())
+                .or_else(|| graph.resolve_path(&m))
                 .ok_or_else(|| anyhow!("{m} is listed in {}/modules.dep but missing", dir.display()))?;
             insmod(&path, "")?;
             loaded.push(path);

@@ -288,11 +288,13 @@ impl Station {
             Ok(r) => {
                 self.running = Some(r);
                 self.state.power = Power::On;
+                self.tell.tell(Report::Wlan(self.state.clone()));
                 self.command(Command::Scan);
             }
             Err(e) => {
                 let _ = skyward_sys::kmsg(&format!("the WLAN did not come up: {e:#}"));
                 self.state.power = Power::Failed(format!("{e:#}"));
+                self.tell.tell(Report::Wlan(self.state.clone()));
             }
         }
     }

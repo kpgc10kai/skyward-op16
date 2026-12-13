@@ -24,7 +24,7 @@ diagonal = 6.78
 corner_radius = 120
 
 [modules]
-sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm", "system"]
 # HBP touch stack used by art.
 load = [
     "oplus_bsp_tp_common",
@@ -65,7 +65,8 @@ user = "root"
 groups = ["root", "system", "wakelock", "graphics"]
 
 [wlan]
-modules = ["rfkill", "cnss2", "qca_cld3_fig_v2"]
+# rfkill is built into this kernel; cnss2 pulls its own helpers.
+modules = ["cnss2", "qca_cld3_fig_v2"]
 writes = [{ path = "/sys/kernel/cnss/fs_ready", value = "1" }]
 interface = "wlan0"
 supplicant = "/vendor/bin/hw/wpa_supplicant"
