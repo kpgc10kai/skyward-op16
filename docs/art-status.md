@@ -83,3 +83,4 @@ Device file /dev/block/bootdevice/by-name/my_company_a does not exist
 
 slot B still boots (C.545fbdf..., _b); slot A's metadata is the mismatch.
 
+

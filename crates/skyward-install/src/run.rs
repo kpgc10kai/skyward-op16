@@ -565,10 +565,29 @@ fn describe(package: &Package) -> String {
     }
 }
 
+/// OPPO OTAs keep my_company and my_preload in super but do not carry
+/// them in the payload. When the running slot has them, the inactive slot
+/// must too, or update_engine stops at the missing partition.
+fn target_missing_oppo_partition(current: Slot) -> Result<Option<String>> {
+    const OPPO: [&str; 2] = ["my_company", "my_preload"];
+    let current_names = skyward_vab::slot_names(current).context("read the running slot's super")?;
+    if !OPPO.iter().any(|name| current_names.iter().any(|held| held == name)) {
+        return Ok(None);
+    }
+    let target_names = skyward_vab::slot_names(current.other()).context("read the inactive slot's super")?;
+    Ok(OPPO
+        .into_iter()
+        .find(|name| !target_names.iter().any(|held| held == name))
+        .map(str::to_string))
+}
+
 fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Result<Done> {
     let slot = skyward_vab::current_slot()?.context("not an A/B phone")?;
     if let Err(refusal) = package::check(update, &phone(slot)?) {
         return Ok(Done::Decided(Outcome::Refused(refusal)));
+    }
+    if let Some(name) = target_missing_oppo_partition(slot)? {
+        return Ok(Done::Decided(Outcome::Refused(Refusal::MissingPartition(name))));
     }
     if let Some(refusal) = short_of_charge(ctx.origin)? {
         return Ok(Done::Decided(Outcome::Refused(refusal)));
@@ -716,6 +735,12 @@ fn phone(slot: Slot) -> Result<Phone> {
     };
     Ok(Phone {
         device: prop("ro.product.device").context("ro.product.device is unset")?,
+        aliases: prop("skyward.device.aliases")
+            .unwrap_or_default()
+            .split('|')
+            .filter(|alias| !alias.is_empty())
+            .map(str::to_string)
+            .collect(),
         serial: prop("ro.serialno").unwrap_or_default(),
         installed,
     })

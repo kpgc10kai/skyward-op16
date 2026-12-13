@@ -1122,6 +1122,9 @@ fn job_end(end: filework::End) -> JobEnd {
 /// are the phone's own that the recovery keeps running: the
 /// configuration's, and those the phone's partitions name for its keys.
 pub fn run(cfg: &DeviceConfig, programs: &[Service], font: &Path, mono: &Path, request: bcb::Request, start: Screen, dump: Option<&Path>) -> Result<()> {
+    // The installer checks an OTA's pre-device against the phone's product
+    // names. OPPO OTAs use another product name for the same phone.
+    skyward_sys::set_prop("skyward.device.aliases", &cfg.device.aliases.join("|"))?;
     let mut pages = Pages::open(cfg, programs, font, mono, request, start, dump)?;
     pages.begin()?;
     // The phone sleeps while its screen is off and nothing needs it awake.

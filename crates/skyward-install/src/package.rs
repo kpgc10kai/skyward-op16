@@ -127,6 +127,8 @@ fn text<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<String> {
 pub struct Phone {
     /// ro.product.device
     pub device: String,
+    /// Other product names this phone answers to, from its configuration.
+    pub aliases: Vec<String>,
     /// ro.serialno
     pub serial: String,
     pub installed: Option<Build>,
@@ -149,7 +151,7 @@ pub fn check(update: &Update, phone: &Phone) -> Result<(), Refusal> {
         return Err(Refusal::NotAb(kind.to_string()));
     }
     let devices = m.get("pre-device").unwrap_or_default();
-    if !listed(&phone.device, devices) {
+    if !listed(&phone.device, devices) && !phone.aliases.iter().any(|alias| listed(alias, devices)) {
         return Err(Refusal::OtherDevice(devices.to_string()));
     }
     if let Some(serials) = m.get("serialno")
@@ -212,6 +214,7 @@ METADATA_SIZE=1024
     fn phone() -> Phone {
         Phone {
             device: "ishtar".into(),
+            aliases: vec!["OP64E1L1".into()],
             serial: "2674dc3e".into(),
             installed: Some(Build { timestamp: 1_778_243_655, security_patch: "2026-04-01".into() }),
         }
@@ -247,6 +250,8 @@ METADATA_SIZE=1024
         assert_eq!(check(&update_with(&other, PROPERTIES_TEXT), &phone()), Err(Refusal::OtherDevice("nezha".into())));
         let listed = METADATA_TEXT.replace("pre-device=ishtar", "pre-device=nezha|ishtar");
         assert_eq!(check(&update_with(&listed, PROPERTIES_TEXT), &phone()), Ok(()));
+        let alias = METADATA_TEXT.replace("pre-device=ishtar", "pre-device=OP64E1L1");
+        assert_eq!(check(&update_with(&alias, PROPERTIES_TEXT), &phone()), Ok(()), "an OPPO product alias is accepted");
         let serial = format!("{METADATA_TEXT}serialno=abc|def\n");
         assert_eq!(check(&update_with(&serial, PROPERTIES_TEXT), &phone()), Err(Refusal::OtherSerial));
         let ours = format!("{METADATA_TEXT}serialno=abc|2674dc3e\n");

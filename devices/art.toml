@@ -9,6 +9,7 @@ carrier = "vendor_boot"
 
 [device]
 codename = "art"
+aliases = ["OP64E1L1", "PYB110"]
 brand = "OnePlus"
 model = "OnePlus 16 (PYB110)"
 ab = true

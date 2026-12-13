@@ -237,6 +237,9 @@ pub enum Refusal {
     OlderPatch { package: String, installed: String },
     /// An image that fits no partition this phone has.
     NoPartition,
+    /// The inactive slot is missing an OPPO partition that the OTA does
+    /// not carry and update_engine expects to find.
+    MissingPartition(String),
     /// Too little charge to install safely: the level, and whether a
     /// charger is in.
     Battery { level: u8, charging: bool },
