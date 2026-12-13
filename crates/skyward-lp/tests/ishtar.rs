@@ -277,3 +277,16 @@ fn backup_metadata_stands_in_for_damaged_tables() {
     assert!(md.damaged[0].contains("bad tables checksum"));
     assert_eq!(md.partition("vendor_dlkm_b").unwrap().extents.len(), 3);
 }
+
+#[test]
+fn a_partition_added_takes_free_room_and_can_be_removed() {
+    let mut md = read(fixture(), 1).unwrap();
+    let before = md.clone();
+    let group = md.groups.iter().position(|g| g.name.starts_with("qti_dynamic")).unwrap();
+    md.add("my_company_b", group, 335_872, 0).unwrap();
+    assert_eq!(md.partition("my_company_b").unwrap().bytes(), 335_872);
+    assert!(md.add("my_company_b", group, 335_872, 0).is_err(), "a name is used once");
+    let removed = md.remove("my_company_b").unwrap();
+    assert_eq!(removed.name, "my_company_b");
+    assert_eq!(md, before, "removing frees what adding took");
+}

@@ -7,6 +7,7 @@ pub mod adb;
 pub mod asked;
 pub mod blockmap;
 pub mod commands;
+pub mod cota;
 pub mod fuse;
 pub mod gbl;
 pub mod image;

@@ -244,6 +244,26 @@ impl Metadata {
         Ok(())
     }
 
+    /// Add a logical partition of `bytes` to `group`. It takes free extents
+    /// exactly as [`Metadata::resize`] would; a group that cannot hold it
+    /// leaves the metadata unchanged.
+    pub fn add(&mut self, name: &str, group: usize, bytes: u64, attributes: u32) -> Result<()> {
+        ensure!(self.partition(name).is_none(), "super already holds {name}");
+        ensure!(group < self.groups.len(), "super has no group {group}");
+        self.partitions.push(Partition { name: name.to_string(), attributes, group, extents: Vec::new() });
+        if let Err(e) = self.resize(name, bytes) {
+            self.partitions.pop();
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    /// Take partition `name` out of the metadata, leaving its extents free.
+    pub fn remove(&mut self, name: &str) -> Option<Partition> {
+        let at = self.partitions.iter().position(|p| p.name == name)?;
+        Some(self.partitions.remove(at))
+    }
+
     /// Extents of `needed` sectors in all for partition `index` to grow by,
     /// each of whole logical blocks of `per_block` sectors.
     fn take(&self, mut needed: u64, index: usize, per_block: u64) -> Result<Vec<Extent>> {
