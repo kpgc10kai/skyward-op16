@@ -1,9 +1,9 @@
 # art status — Skyward on OnePlus 16
 
-Branch: `device/art`. Latest image: **actual23**.
+Branch: `device/art`. Latest image: **actual38**.
 
 ```text
-vendor_boot SHA-256  3FCAA219647458F7FE03B2C0265DD0F4CFBD7CB28962417E4AD1D112D4F0B027
+vendor_boot SHA-256  75DEF83CD2E1616AFD0FF55792C313B489D91B9D00C2D4B409AC176C3F843168
 size                 100,663,296 bytes
 ```
 
@@ -26,7 +26,9 @@ gbl-root-hawi detection           OK (uefisecapp bds)
 gbl options after decrypt         OK (fold/expand, actual23)
 ADB sideload                      OK (Installed, actual24)
 Sideload returns to ADB             OK (actual25)
-Wi-Fi scan / password / join       OK (actual31)
+Wi-Fi scan / password / join       OK (actual31+)
+SoC / OS version from phone         OK (actual37)
+Screen size / resolution from phone OK (actual38)
 Wi-Fi first enable latency         shortened by startup driver preload
 ```
 
@@ -64,7 +66,7 @@ on actual23.
 
 ## Notes
 
-The newest backup is `20261213-074448` (actual15). actual23 is flashed now;
+The newest backup is `20261213-134622` (actual25). actual38 is flashed now;
 take a fresh backup before a destructive full-OTA test.
 
 No release is being prepared from this status.
@@ -94,6 +96,7 @@ my_company_a and my_preload_a (335872 and 2388701184 bytes), which
 mounted at boot. KernelSU 3.3.2 patched init_boot_a, and gbl-root-hawi
 1.1.16 patched UefiSecApp/qmcs/efisp for target _a. Slot A boots with
 sys.boot_completed=1. Skyward's own sideload path was not used.
+
 
 
 
