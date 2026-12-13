@@ -8,7 +8,7 @@
 //! (`find target img in backup slot`). The copy helper is kept only for a
 //! system that has no COTA service.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use skyward_vab::{Slot, Whole};
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -75,6 +75,7 @@ pub fn prepare_modules_in(super_dev: &Path, current: Slot, target: Slot) -> Resu
         }
         let source_full = format!("{base}{}", current.suffix());
         let source_partition = source.partition(&source_full).with_context(|| format!("the running super holds no {source_full}"))?;
+        bail_if_zero(source_partition, &source_full)?;
         after.remove(&full);
         after.remove(&format!("{full}-cow"));
         after
@@ -83,6 +84,24 @@ pub fn prepare_modules_in(super_dev: &Path, current: Slot, target: Slot) -> Resu
     }
     if after != before {
         skyward_lp::write(super_dev, &after, &[target.number()]).context("write the target metadata")?;
+        let readback = skyward_lp::read(super_dev, target.number()).context("read back the target metadata")?;
+        for base in MODULES {
+            let full = format!("{base}{}", target.suffix());
+            let source_full = format!("{base}{}", current.suffix());
+            let source_partition = source.partition(&source_full).with_context(|| format!("the running super holds no {source_full}"))?;
+            let written = readback.partition(&full).with_context(|| format!("read back {full}"))?;
+            ensure!(
+                written.extents == source_partition.extents,
+                "{full} does not point at the running slot's extents after the write"
+            );
+        }
+    }
+    Ok(())
+}
+
+fn bail_if_zero(partition: &skyward_lp::Partition, name: &str) -> Result<()> {
+    if partition.bytes() == 0 {
+        bail!("{name} holds no data");
     }
     Ok(())
 }
@@ -129,3 +148,4 @@ pub fn missing_modules_in(super_dev: &Path, target: Slot) -> Result<Vec<&'static
         .filter(|base| md.partition(&format!("{base}{}", target.suffix())).map_or(true, |p| p.bytes() == 0))
         .collect())
 }
+
