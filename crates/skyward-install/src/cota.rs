@@ -57,11 +57,12 @@ pub fn prepare_modules_in(super_dev: &Path, current: Slot, target: Slot) -> Resu
     let mut after = before.clone();
     for base in MODULES {
         let full = format!("{base}{}", target.suffix());
-        if after.partition(&full).is_some() {
+        if after.partition(&full).is_some_and(|p| p.bytes() > 0) {
             continue;
         }
         let source_full = format!("{base}{}", current.suffix());
         let source_partition = source.partition(&source_full).with_context(|| format!("the running super holds no {source_full}"))?;
+        after.remove(&full);
         after.remove(&format!("{full}-cow"));
         after
             .add_shared(&full, group, source_partition.extents.clone(), source_partition.attributes)
@@ -112,6 +113,6 @@ pub fn missing_modules_in(super_dev: &Path, target: Slot) -> Result<Vec<&'static
     let md = skyward_lp::read(super_dev, target.number())?;
     Ok(MODULES
         .into_iter()
-        .filter(|base| md.partition(&format!("{base}{}", target.suffix())).is_none())
+        .filter(|base| md.partition(&format!("{base}{}", target.suffix())).map_or(true, |p| p.bytes() == 0))
         .collect())
 }
