@@ -5,6 +5,7 @@
 //! fragment into vendor_boot.
 
 use anyhow::{bail, Context, Result};
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 
@@ -25,15 +26,37 @@ pub fn applied() -> Result<Option<bool>> {
     if !Path::new(SCRIPT).exists() {
         return Ok(Some(false));
     }
+    // hawi_is_installed looks at /mnt/vendor/persist/efisp and
+    // /mnt/vendor/qmcs/EFI/Boot. The recovery does not mount qmcs by
+    // default, so without this the status says INSTALLED=0 even when the
+    // module is applied.
+    let mounted = mount_qmcs()?;
     let output = Command::new("/system/bin/sh")
         .arg(SCRIPT)
         .arg("status")
         .output()
         .with_context(|| format!("run {SCRIPT} status"))?;
+    if mounted {
+        let _ = Command::new("/system/bin/umount").arg("/mnt/vendor/qmcs").status();
+    }
     if !output.status.success() {
         return Ok(Some(false));
     }
     Ok(Some(parse_installed(&String::from_utf8_lossy(&output.stdout)).unwrap_or(false)))
+}
+
+fn mount_qmcs() -> Result<bool> {
+    let path = Path::new("/mnt/vendor/qmcs");
+    fs::create_dir_all(path).with_context(|| format!("create {}", path.display()))?;
+    let mounts = fs::read_to_string("/proc/mounts").context("read /proc/mounts")?;
+    if mounts.lines().any(|line| line.split_whitespace().nth(1) == Some("/mnt/vendor/qmcs")) {
+        return Ok(false);
+    }
+    let status = Command::new("/system/bin/mount")
+        .args(["-o", "ro", "/dev/block/by-name/qmcs", "/mnt/vendor/qmcs"])
+        .status()
+        .context("mount qmcs read-only")?;
+    Ok(status.success())
 }
 
 fn parse_installed(status: &str) -> Option<bool> {
