@@ -1,0 +1,115 @@
+# Skyward full OTA — design
+
+Status: design draft. Full OTA stays disabled in v0.1.0.
+
+## Goals
+
+```text
+- Apply an A/B full OTA from Skyward.
+- Keep KernelSU, gbl-root-hawi and Skyward's recovery fragment.
+- Refuse before writing when the target slot cannot take the update.
+- Never turn a half-written target into an automatic reboot.
+```
+
+## Non-goals
+
+```text
+- Creating or cloning OPPO logical partitions.
+- Replacing the OPPO local updater's first-time slot setup.
+- Writing partition images the payload does not carry.
+```
+
+## Facts from the OPPO updater
+
+```text
+- target payload partitions are written through COW snapshots
+  (*-base, *-src, *-cow, *-cow-img)
+- my_company / my_preload are not in the payload
+- the source slot's bases are mapped as my_company_b_ota /
+  my_preload_b_ota and verified as untouched
+- if the target slot has no base for those, generic update_engine
+  cannot create it; OPPO's own postinstall does
+- the update ends with "Switch to target slot success."
+```
+
+## Policy
+
+```text
+1. Skyward does not create logical partitions.
+2. The target slot must already have the OPPO extras
+   (my_company, my_preload) as base partitions.
+3. If they are missing, refuse and tell the user to run the OPPO
+   local updater or a fastbootd delete/create/flash first.
+4. COW on the target is update_engine's business: Skyward does not
+   delete or copy COW partitions itself.
+5. A pending or merging snapshot blocks the update.
+```
+
+## Preflight
+
+Before `update_engine` starts:
+
+```text
+- active slot and target slot
+- target super metadata: required partition names
+- target base partitions: my_company, my_preload
+- /metadata/ota snapshot state: None only
+- COW inventory: report it, do not block on COW alone
+- free space for the payload and its COW
+- battery / charger
+- data partition open (the package is on internal storage)
+- package: A/B, device aliases, not older, security patch
+```
+
+The first version is **read-only**: it prints what it found and refuses
+when a rule fails. No partition is written.
+
+## Execution order
+
+```text
+1. preflight
+2. keep the current recovery fragment
+3. update_engine_sideload (payload only)
+4. KernelSU patches the target init_boot
+5. gbl-root-hawi patches the target uefisecapp / qmcs
+6. Skyward splices its recovery fragment into the target vendor_boot
+7. report success; the user chooses when to reboot
+```
+
+## Failure model
+
+```text
+update_engine fails
+  - do not reboot
+  - mark the target as damaged
+  - keep the active slot bootable
+  - offer "reboot to active slot"
+
+post-patch fails
+  - the target system may still boot
+  - report which step failed (KernelSU / gbl / vendor splice)
+
+COW target cannot be handled
+  - refuse at preflight and point at the OPPO updater
+```
+
+## Phases
+
+```text
+Phase 1  preflight + COW inventory + refusal messages
+Phase 2  test OTA to a known-good target, behind a test property
+Phase 3  enable OTA by default after the matrix passes
+Phase 4  optional "Prepare inactive slot" tool, separate from OTA
+```
+
+## Test matrix
+
+```text
+- target base complete, target COW present
+- target base complete, no COW
+- target missing my_company / my_preload
+- pending snapshot
+- update_engine fails midway
+- KernelSU / gbl / vendor splice fails after a successful payload
+- reboot back to the active slot after a failure
+```
