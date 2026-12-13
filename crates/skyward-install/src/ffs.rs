@@ -6,7 +6,7 @@
 use crate::adb::Link;
 use anyhow::{bail, ensure, Context, Result};
 use skyward_sys::set_prop;
-use skyward_sys::usb::{resting, set};
+use skyward_sys::usb::set;
 use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::mem::size_of;
@@ -416,7 +416,7 @@ impl Usb {
     pub fn open(shared: Arc<Shared>) -> Result<(Usb, Endpoints)> {
         set("none", SWITCH)?;
         Usb::take(shared).or_else(|e| {
-            set(resting(), SWITCH).with_context(|| format!("after {e:#}"))?;
+            set("adb", SWITCH).with_context(|| format!("after {e:#}"))?;
             Err(e)
         })
     }
@@ -461,7 +461,9 @@ impl Usb {
         drop(endpoints);
         let answered = self.stop_control();
         drop(self);
-        set(resting(), SWITCH)?;
+        // Sideload took the port without the MTP service, so resting()'s
+        // mtp,adb cannot be configured here. adb alone is the safe return.
+        set("adb", SWITCH)?;
         answered
     }
 

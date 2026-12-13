@@ -25,6 +25,7 @@ Install vendor_boot splice        OK
 gbl-root-hawi detection           OK (uefisecapp bds)
 gbl options after decrypt         OK (fold/expand, actual23)
 ADB sideload                      OK (Installed, actual24)
+Sideload returns to ADB             OK (actual25)
 ```
 
 ## Fixes in this branch
@@ -63,4 +64,5 @@ The newest backup is `20261213-074448` (actual15). actual23 is flashed now;
 take a fresh backup before a destructive full-OTA test.
 
 No release is being prepared from this status.
+
 
