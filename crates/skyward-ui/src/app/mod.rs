@@ -1201,12 +1201,9 @@ pub struct App {
 
 impl App {
     pub fn new(start: Screen, w: u32, h: u32, px_per_dp: f32) -> Self {
-        #[allow(unused_mut)]
-        let mut state = State::default();
-        #[cfg(target_os = "android")]
-        {
-            state.gbl_applied = skyward_install::gbl::applied().ok().flatten();
-        }
+        // gbl-root-hawi lives on /data, which is not readable yet; it is
+        // detected after the data partition opens, not before USB comes up.
+        let state = State::default();
         App {
             state,
             stack: vec![(start, 0.0, Focus::Unset)],
