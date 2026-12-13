@@ -84,3 +84,12 @@ Device file /dev/block/bootdevice/by-name/my_company_a does not exist
 slot B still boots (C.545fbdf..., _b); slot A's metadata is the mismatch.
 
 
+
+## OTA through the OPPO updater
+
+The local updater applied the OTA to slot A and its postinstall created
+my_company_a and my_preload_a (335872 and 2388701184 bytes), which
+mounted at boot. KernelSU 3.3.2 patched init_boot_a, and gbl-root-hawi
+1.1.16 patched UefiSecApp/qmcs/efisp for target _a. Slot A boots with
+sys.boot_completed=1. Skyward's own sideload path was not used.
+
