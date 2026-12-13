@@ -27,7 +27,7 @@ gbl options after decrypt         OK (fold/expand, actual23)
 ADB sideload                      OK (Installed, actual24)
 Sideload returns to ADB             OK (actual25)
 Wi-Fi scan / password / join       OK (actual31)
-Wi-Fi first enable latency         ~8-9 s (driver, firmware, supplicant)
+Wi-Fi first enable latency         shortened by startup driver preload
 ```
 
 ## Fixes in this branch
@@ -94,5 +94,6 @@ my_company_a and my_preload_a (335872 and 2388701184 bytes), which
 mounted at boot. KernelSU 3.3.2 patched init_boot_a, and gbl-root-hawi
 1.1.16 patched UefiSecApp/qmcs/efisp for target _a. Slot A boots with
 sys.boot_completed=1. Skyward's own sideload path was not used.
+
 
 
