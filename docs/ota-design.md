@@ -78,12 +78,17 @@ when a rule fails. No partition is written.
 
 ## Failure model
 
+A failed OTA is treated as a possible brick, not as a slot-switch problem.
+`fastboot --set-active=<old slot>` is **not** assumed to recover the phone:
+the update may already have changed shared super metadata, snapshots or
+boot state, and the old slot may refuse to boot.
+
 ```text
 update_engine fails
   - do not reboot
   - mark the target as damaged
-  - keep the active slot bootable
-  - offer "reboot to active slot"
+  - do not promise a return to the old slot
+  - require an external restore path
 
 post-patch fails
   - the target system may still boot
@@ -93,9 +98,24 @@ COW target cannot be handled
   - refuse at preflight and point at the OPPO updater
 ```
 
+## Restore prerequisite
+
+Full OTA is not enabled until a complete restore path is proven for the
+phone:
+
+```text
+- stock fastboot images for both slots, or
+- the OPPO local updater with a known-good package, or
+- an MSM/factory restore that does not depend on either slot booting.
+```
+
+Skyward's own boot-partition backup is **not** a system restore. It cannot
+repair a half-written target system.
+
 ## Phases
 
 ```text
+Phase 0  prove a full restore path (stock fastboot / OPPO updater / MSM)
 Phase 1  preflight + COW inventory + refusal messages
 Phase 2  test OTA to a known-good target, behind a test property
 Phase 3  enable OTA by default after the matrix passes
