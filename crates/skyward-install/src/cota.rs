@@ -46,6 +46,21 @@ pub fn forget_module_in(super_dev: &Path, target: Slot, base: &str) -> Result<()
     Ok(())
 }
 
+/// Remove every partition in the target slot, leaving its groups. A normal
+/// inactive slot is empty; this reproduces that state for a test.
+pub fn clear_target_in(super_dev: &Path, target: Slot) -> Result<()> {
+    let before = skyward_lp::read(super_dev, target.number())?;
+    let mut after = before.clone();
+    let suffix = target.suffix();
+    for name in before.partitions.iter().filter_map(|p| p.name.strip_suffix(suffix)) {
+        after.remove(&format!("{name}{suffix}"));
+    }
+    if after != before {
+        skyward_lp::write(super_dev, &after, &[target.number()]).context("clear the target metadata")?;
+    }
+    Ok(())
+}
+
 /// Add `my_company` / `my_preload` to `target` when missing, pointing at
 /// the running slot's extents. The OPPO updater does the same: the module
 /// partitions are read-only and both slots share the same super extents.

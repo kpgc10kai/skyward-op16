@@ -599,10 +599,6 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     }
     ctx.send(Event::Installing { version });
     let target = slot.other();
-    if !crate::cota::missing_modules_in(Path::new("/dev/block/by-name/super"), target)?.is_empty() {
-        crate::cota::prepare_modules_in(Path::new("/dev/block/by-name/super"), slot, target)
-            .context("prepare the inactive slot's OPPO module partitions")?;
-    }
     let kept = hold(ctx, slot)?;
     installed_boot_set()?;
     detach_once(ctx)?;
@@ -619,6 +615,13 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     }
     Ok(match code? {
         0 => {
+            // The payload does not carry my_company / my_preload, and the
+            // snapshot needs the free space they would occupy. Add their
+            // shared extents after the payload is written and verified.
+            if !crate::cota::missing_modules_in(Path::new("/dev/block/by-name/super"), target)?.is_empty() {
+                crate::cota::prepare_modules_in(Path::new("/dev/block/by-name/super"), slot, target)
+                    .context("prepare the inactive slot's OPPO module partitions")?;
+            }
             // The OTA wrote stock init_boot; put KernelSU back before the
             // gbl-root-hawi first-stage patch and the reboot.
             ctx.send(Event::Progress(Stage::PatchingKernelSu));
@@ -764,6 +767,12 @@ fn apply<S>(ctx: &Context, mount: &Mount<S>, update: &Update) -> Result<i32> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+    // A shim for testing, so update_engine does not delete the non-payload
+    // OPPO modules while it rebuilds the target metadata.
+    let shim = Path::new("/data/local/tmp/libcota_shim.so");
+    if shim.exists() {
+        command.env("LD_PRELOAD", shim);
+    }
     // The program keeps its end of the status pipe across exec.
     unsafe {
         command.pre_exec(move || {

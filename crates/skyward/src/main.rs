@@ -69,6 +69,9 @@ enum Cmd {
     /// Add the OPPO module partitions to the inactive slot. Without
     /// `--apply`, only say what is missing.
     Cota {
+        /// Remove every target partition first, to reproduce an empty inactive slot.
+        #[arg(long)]
+        clear: bool,
         /// Write the target metadata; without it, only report.
         #[arg(long)]
         apply: bool,
@@ -260,8 +263,8 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Info { config } => info(&config),
         Cmd::Slot => slot(),
-        Cmd::Cota { apply, forget, forget_module, slot, super_dev, from } => {
-            cota(apply, forget, forget_module.as_deref(), slot.as_deref(), super_dev.as_deref(), from.as_deref())
+        Cmd::Cota { apply, forget, forget_module, clear, slot, super_dev, from } => {
+            cota(apply, forget, forget_module.as_deref(), clear, slot.as_deref(), super_dev.as_deref(), from.as_deref())
         }
         Cmd::Modules { source } => modules(&source),
         Cmd::Load { config, names } => {
@@ -1011,7 +1014,7 @@ fn parse_slot(name: &str) -> Result<skyward_vab::Slot> {
     }
 }
 
-fn cota(apply: bool, forget: bool, forget_module: Option<&str>, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
+fn cota(apply: bool, forget: bool, forget_module: Option<&str>, clear: bool, chosen: Option<&str>, image: Option<&std::path::Path>, from: Option<&str>) -> Result<()> {
     let (current, target, super_dev) = match image {
         Some(path) => {
             let current = match from {
@@ -1033,6 +1036,10 @@ fn cota(apply: bool, forget: bool, forget_module: Option<&str>, chosen: Option<&
             (current, target, std::path::PathBuf::from("/dev/block/by-name/super"))
         }
     };
+    if clear {
+        skyward_install::cota::clear_target_in(&super_dev, target)?;
+        println!("cleared {}", target.suffix());
+    }
     if forget {
         skyward_install::cota::forget_modules_in(&super_dev, target)?;
         println!("forgot {} modules", target.suffix());
@@ -1133,4 +1140,5 @@ fn modules(source: &str) -> Result<()> {
     }
     Ok(())
 }
+
 
