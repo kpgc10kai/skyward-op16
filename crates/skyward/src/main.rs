@@ -1,4 +1,6 @@
-use anyhow::{anyhow, Context, Result};\n#[cfg(target_os = "android")]\nuse anyhow::bail;
+use anyhow::{anyhow, Context, Result};
+#[cfg(target_os = "android")]
+use anyhow::bail;
 use clap::{Parser, Subcommand};
 use skyward_config::{ramdisk, DeviceConfig};
 #[cfg(target_os = "android")]
