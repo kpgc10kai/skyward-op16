@@ -576,11 +576,6 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     if let Err(refusal) = package::check(update, &phone(slot)?) {
         return Ok(Done::Decided(Outcome::Refused(refusal)));
     }
-    let target = slot.other();
-    if !crate::cota::missing_modules_in(Path::new("/dev/block/by-name/super"), target)?.is_empty() {
-        crate::cota::prepare_modules_in(Path::new("/dev/block/by-name/super"), slot, target)
-            .context("prepare the inactive slot's OPPO module partitions")?;
-    }
     if let Some(refusal) = short_of_charge(ctx.origin)? {
         return Ok(Done::Decided(Outcome::Refused(refusal)));
     }
@@ -603,6 +598,11 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
         }
     }
     ctx.send(Event::Installing { version });
+    let target = slot.other();
+    if !crate::cota::missing_modules_in(Path::new("/dev/block/by-name/super"), target)?.is_empty() {
+        crate::cota::prepare_modules_in(Path::new("/dev/block/by-name/super"), slot, target)
+            .context("prepare the inactive slot's OPPO module partitions")?;
+    }
     let kept = hold(ctx, slot)?;
     installed_boot_set()?;
     detach_once(ctx)?;
