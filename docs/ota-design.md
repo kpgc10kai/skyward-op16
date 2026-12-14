@@ -311,3 +311,38 @@ No payload partition was written. B metadata was restored from
 
 Next: compare `CheckSuperPartitionAllocatableSpace` and the snapshot
 required-size calculation with the OPPO updater before another attempt.
+
+## COW free-space finding (2026-12-14)
+
+The failed full-OTA runs stopped at:
+
+```text
+Cannot create update snapshots: No space left on device
+Not using snapshot on VAB device because sideloading
+ErrorCode::kNotEnoughSpace (60)
+```
+
+The OPPO local-update log gives:
+
+```text
+sum cow partition size   5.38 GiB
+initial COW free space   5,778,640,896 bytes
+```
+
+Skyward's `cota --clear` removed the target `_b` payload partitions
+but left the target `*_b-cow` partitions in the cow group. Those
+partitions occupy the same free space the snapshot needs. actual51
+removes them too.
+
+Next test:
+
+```text
+flash actual51
+cota b --clear
+lp --slot 1   (no *_b-cow)
+cota b --apply   (shared modules, after clearing)
+OTA
+```
+
+The module entries are still added after a successful payload write in
+the current WIP; this ordering is intentionally unverified.
