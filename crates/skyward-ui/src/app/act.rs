@@ -67,10 +67,6 @@ impl App {
                     Switch::Verify => &mut self.state.verify,
                     Switch::Signature => &mut self.state.check_signature,
                     Switch::KeepRecovery => &mut self.state.keep_recovery,
-                    Switch::GblQmcs => &mut self.state.gbl_qmcs,
-                    Switch::GblVendorBoot => &mut self.state.gbl_vendor_boot,
-                    Switch::GblInitBoot => &mut self.state.gbl_init_boot,
-                    Switch::GblExpanded => &mut self.state.gbl_expanded,
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
                 };

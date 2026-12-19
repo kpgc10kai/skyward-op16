@@ -1,6 +1,11 @@
 # Skyward full OTA — design
 
-Status: delegated. The OPPO local updater owns normal full OTA; Skyward keeps its own full OTA disabled.
+Status: **parked (2026-12-19)**.  The OPPO local updater owns normal full
+OTA; Skyward keeps its own full OTA disabled.  The owner formally parked
+this work after the actual51 test; do not retry until the metadata-builder
+preservation problem below is solved and the work is explicitly resumed.
+The gbl-root-hawi post-OTA option UI was removed from the install page for
+now; the internal patch path is kept for a future resumption.
 
 ## Goals
 

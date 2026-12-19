@@ -590,28 +590,6 @@ mod tests {
     }
 
     #[test]
-    fn the_install_page_shows_gbl_options_only_when_it_is_applied() {
-        let (f, i) = (fonts(), info());
-        let mut app = opened(Screen::Install, &f, &i);
-        let offered = |app: &mut App, switch: Switch| app.frame(&f, &i).hits.iter().any(|h| h.action == Action::Toggle(switch));
-        assert!(!offered(&mut app, Switch::GblQmcs));
-        app.state.gbl_applied = Some(true);
-        app.refresh();
-        assert!(offered(&mut app, Switch::GblQmcs));
-        assert!(app.state.gbl_qmcs, "qmcs is on by default");
-        assert!(!app.state.gbl_vendor_boot && !app.state.gbl_init_boot);
-        tap(&mut app, &f, &i, Action::Toggle(Switch::GblExpanded));
-        assert!(!app.state.gbl_expanded);
-        assert!(!offered(&mut app, Switch::GblQmcs), "folded options are not offered");
-        tap(&mut app, &f, &i, Action::Toggle(Switch::GblExpanded));
-        assert!(app.state.gbl_expanded);
-        tap(&mut app, &f, &i, Action::Toggle(Switch::GblVendorBoot));
-        assert!(app.state.gbl_vendor_boot);
-        tap(&mut app, &f, &i, Action::Toggle(Switch::GblInitBoot));
-        assert!(app.state.gbl_init_boot);
-    }
-
-    #[test]
     fn the_install_page_offers_to_check_a_zips_signature_off_until_turned_on() {
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Install, &f, &i);

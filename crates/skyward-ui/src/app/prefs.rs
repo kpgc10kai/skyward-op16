@@ -28,12 +28,6 @@ pub enum Switch {
     /// Write Skyward back into the recovery partitions an install writes
     /// over.
     KeepRecovery,
-    /// gbl-root-hawi's inactive-slot options.
-    GblQmcs,
-    GblVendorBoot,
-    GblInitBoot,
-    /// Open or fold the gbl-root-hawi options.
-    GblExpanded,
     Wlan,
     /// Show the password typed rather than a dot for each character.
     ShowPassword,

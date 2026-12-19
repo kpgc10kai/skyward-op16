@@ -73,8 +73,6 @@ pub struct State {
     pub gbl_vendor_boot: bool,
     /// Patch the inactive slot's init_boot with gbl-root-hawi.
     pub gbl_init_boot: bool,
-    /// The gbl-root-hawi options are shown under their header.
-    pub gbl_expanded: bool,
     /// How Skyward went back into the recovery partitions the install
     /// wrote over, where it did.
     pub reflash: Option<Reflash>,
@@ -239,7 +237,6 @@ impl Default for State {
             gbl_qmcs: true,
             gbl_vendor_boot: false,
             gbl_init_boot: false,
-            gbl_expanded: true,
             reflash: None,
             mounts: Ok(Vec::new()),
             mount_failure: None,
